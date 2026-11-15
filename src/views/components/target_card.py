@@ -29,6 +29,13 @@ class TargetCardWidget(QFrame):
                 border: 1px solid {AppColors.BORDER_CARD};
                 border-radius: 12px;
             }}
+            TargetCardWidget:hover {{
+                border: 1px solid #B5C9B0;
+            }}
+            QLabel {{
+                background: transparent;
+                border: none;
+            }}
         """)
 
         layout = QVBoxLayout(self)
@@ -38,7 +45,7 @@ class TargetCardWidget(QFrame):
         # Top: Title and Priority Badge
         top_layout = QHBoxLayout()
         title_lbl = QLabel(self.target_data.get("name", "Target"))
-        title_lbl.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {AppColors.TEXT_PRIMARY};")
+        title_lbl.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
         top_layout.addWidget(title_lbl)
         top_layout.addStretch()
 
@@ -55,6 +62,7 @@ class TargetCardWidget(QFrame):
                 font-weight: 700;
                 padding: 2px 8px;
                 border-radius: 6px;
+                border: none;
             }}
         """)
         top_layout.addWidget(badge)
@@ -65,13 +73,13 @@ class TargetCardWidget(QFrame):
         deadline = self.target_data.get("deadline_date", "-")
 
         info_lbl = QLabel(f"Target: {target_amt}\nBatas: {deadline}")
-        info_lbl.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; line-height: 14px;")
+        info_lbl.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; line-height: 14px; background: transparent; border: none;")
         layout.addWidget(info_lbl)
 
         # Collected Amount
         collected_amt = self.target_data.get("collected_amount_formatted", "Rp 0")
         amt_lbl = QLabel(collected_amt)
-        amt_lbl.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {AppColors.TEXT_PRIMARY};")
+        amt_lbl.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
         layout.addWidget(amt_lbl)
 
         # Progress bar and percent
@@ -97,7 +105,7 @@ class TargetCardWidget(QFrame):
         """)
 
         pct_lbl = QLabel(f"{pct}%")
-        pct_lbl.setStyleSheet(f"font-size: 10px; color: {AppColors.TEXT_SECONDARY}; font-weight: 600;")
+        pct_lbl.setStyleSheet(f"font-size: 10px; color: {AppColors.TEXT_SECONDARY}; font-weight: 600; background: transparent; border: none;")
 
         p_layout.addWidget(pbar)
         p_layout.addWidget(pct_lbl)
@@ -109,7 +117,7 @@ class TargetCardWidget(QFrame):
         btm_layout.setSpacing(6)
 
         sisa_lbl = QLabel(f"Sisa: {sisa_amt}")
-        sisa_lbl.setStyleSheet(f"font-size: 10px; color: {AppColors.TEXT_SECONDARY}; font-weight: 600;")
+        sisa_lbl.setStyleSheet(f"font-size: 10px; color: {AppColors.TEXT_SECONDARY}; font-weight: 600; background: transparent; border: none;")
         btm_layout.addWidget(sisa_lbl)
         btm_layout.addStretch()
 

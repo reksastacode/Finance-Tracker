@@ -70,3 +70,16 @@ class AttachmentModel:
     size_bytes: int = 0
     sha256: str = ""
     created_at: str = field(default_factory=_current_timestamp_str)
+
+
+@dataclass
+class UserModel:
+    id: str
+    username: str
+    password_hash: str
+    salt: str
+    role: str = "user"  # "admin" or "user"
+    full_name: str = ""
+    created_at: str = field(default_factory=_current_timestamp_str)
+    updated_at: str = field(default_factory=_current_timestamp_str)
+

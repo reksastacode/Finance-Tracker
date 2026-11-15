@@ -6,6 +6,8 @@ creation, editing, and deletion events.
 from PySide6.QtCore import Signal, Slot
 from src.viewmodels.base_viewmodel import BaseViewModel
 from src.core.mock_data import mock_store, TransactionType
+from src.core.validators import validate_text_field
+from src.core.auth import auth_manager
 
 class CategoryViewModel(BaseViewModel):
     # Signals for View
@@ -43,13 +45,21 @@ class CategoryViewModel(BaseViewModel):
 
     @Slot(str, str, str)
     def add_category(self, name: str, cat_type: str, description: str):
-        """Adds a new category."""
-        if not name.strip():
-            self.category_operation_completed.emit(False, "Nama kategori tidak boleh kosong!")
-            self.notify_toast("Nama kategori tidak boleh kosong!", "warning")
+        """Adds a new category with RBAC and input validation."""
+        if not auth_manager.can_manage_categories():
+            self.category_operation_completed.emit(False, "Akses ditolak: Hanya Admin yang dapat menambah kategori!")
+            self.notify_toast("Akses ditolak: Hanya Admin yang dapat menambah kategori!", "warning")
             return
 
-        mock_store.add_category(name.strip(), cat_type or self._current_tab, description.strip())
+        is_valid, clean_name, err = validate_text_field(name, "Nama Kategori", min_length=2, max_length=50)
+        if not is_valid:
+            self.category_operation_completed.emit(False, err)
+            self.notify_toast(err, "warning")
+            return
+
+        _, clean_desc, _ = validate_text_field(description, "Deskripsi", max_length=150, allow_empty=True)
+
+        mock_store.add_category(clean_name, cat_type or self._current_tab, clean_desc)
         self.notify_data_changed()
         self._load_categories()
         self.notify_toast("Kategori berhasil ditambahkan!", "success")
@@ -57,13 +67,21 @@ class CategoryViewModel(BaseViewModel):
 
     @Slot(str, str, str)
     def update_category(self, cat_id: str, name: str, description: str):
-        """Updates an existing category."""
-        if not name.strip():
-            self.category_operation_completed.emit(False, "Nama kategori tidak boleh kosong!")
-            self.notify_toast("Nama kategori tidak boleh kosong!", "warning")
+        """Updates an existing category with RBAC and input validation."""
+        if not auth_manager.can_manage_categories():
+            self.category_operation_completed.emit(False, "Akses ditolak: Hanya Admin yang dapat mengubah kategori!")
+            self.notify_toast("Akses ditolak: Hanya Admin yang dapat mengubah kategori!", "warning")
             return
 
-        success = mock_store.update_category(cat_id, name.strip(), description.strip())
+        is_valid, clean_name, err = validate_text_field(name, "Nama Kategori", min_length=2, max_length=50)
+        if not is_valid:
+            self.category_operation_completed.emit(False, err)
+            self.notify_toast(err, "warning")
+            return
+
+        _, clean_desc, _ = validate_text_field(description, "Deskripsi", max_length=150, allow_empty=True)
+
+        success = mock_store.update_category(cat_id, clean_name, clean_desc)
         if success:
             self.notify_data_changed()
             self._load_categories()
@@ -75,7 +93,12 @@ class CategoryViewModel(BaseViewModel):
 
     @Slot(str)
     def delete_category(self, cat_id: str):
-        """Deletes a category."""
+        """Deletes a category with RBAC check."""
+        if not auth_manager.can_manage_categories():
+            self.category_operation_completed.emit(False, "Akses ditolak: Hanya Admin yang dapat menghapus kategori!")
+            self.notify_toast("Akses ditolak: Hanya Admin yang dapat menghapus kategori!", "warning")
+            return
+
         success = mock_store.delete_category(cat_id)
         if success:
             self.notify_data_changed()

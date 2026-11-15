@@ -11,6 +11,7 @@ from src.core.constants import AppColors
 from src.core.assets import AppIcons, create_svg_label
 from src.core.mock_data import mock_store
 from src.core.utils import format_rupiah, parse_rupiah
+from src.core.validators import validate_target_allocation, validate_amount
 
 class IsiTargetDialog(QDialog):
     deposit_confirmed = Signal(str, str, str)  # (target_id, amount_str, notes)
@@ -49,7 +50,7 @@ class IsiTargetDialog(QDialog):
         hdr_layout = QHBoxLayout()
         hdr_icon = create_svg_label(AppIcons.TARGET_ISI, 20, 20)
         hdr_title = QLabel("Isi Target")
-        hdr_title.setStyleSheet(f"font-size: 16px; font-weight: 800; color: {AppColors.TEXT_PRIMARY};")
+        hdr_title.setStyleSheet(f"font-size: 16px; font-weight: 800; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
         hdr_layout.addWidget(hdr_icon)
         hdr_layout.addWidget(hdr_title)
         hdr_layout.addStretch()
@@ -76,7 +77,7 @@ class IsiTargetDialog(QDialog):
         # 2. Target Name and Priority Badge
         t_row = QHBoxLayout()
         t_name = QLabel(self.target_data.get("name", ""))
-        t_name.setStyleSheet(f"font-size: 15px; font-weight: 700; color: {AppColors.TEXT_PRIMARY};")
+        t_name.setStyleSheet(f"font-size: 15px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
         t_row.addWidget(t_name)
         t_row.addStretch()
 
@@ -130,16 +131,22 @@ class IsiTargetDialog(QDialog):
         box_layout.addWidget(stats_box)
 
         # 4. Input Nominal
-        box_layout.addWidget(QLabel("Nominal Tabungan", styleSheet=f"font-size: 12px; font-weight: 600; color: {AppColors.TEXT_PRIMARY};"))
+        box_layout.addWidget(QLabel("Nominal Tabungan", styleSheet=f"font-size: 12px; font-weight: 600; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;"))
         
         self.amt_input = QLineEdit()
         self.amt_input.setPlaceholderText("Masukkan nominal")
         self.amt_input.textChanged.connect(self._on_text_changed)
         box_layout.addWidget(self.amt_input)
 
+        # Error status label
+        self.err_lbl = QLabel("")
+        self.err_lbl.setStyleSheet("color: #E53935; font-size: 11px; font-weight: 600; background: transparent; border: none;")
+        self.err_lbl.hide()
+        box_layout.addWidget(self.err_lbl)
+
         # Info text
         info_lbl = QLabel(f"ⓘ Nominal yang kamu masukkan akan ditambahkan ke target {self.target_data.get('name', '')}.")
-        info_lbl.setStyleSheet(f"font-size: 10px; color: {AppColors.TEXT_SECONDARY};")
+        info_lbl.setStyleSheet(f"font-size: 10px; color: {AppColors.TEXT_SECONDARY}; background: transparent; border: none;")
         box_layout.addWidget(info_lbl)
 
         # 5. Saldo Tersedia Box
@@ -164,10 +171,10 @@ class IsiTargetDialog(QDialog):
         saldo_txt_layout = QVBoxLayout()
         saldo_txt_layout.setSpacing(1)
         s_title = QLabel("Saldo Tersedia")
-        s_title.setStyleSheet("font-size: 10px; color: #2E7D32; font-weight: 600;")
+        s_title.setStyleSheet("font-size: 10px; color: #2E7D32; font-weight: 600; background: transparent; border: none;")
         curr_balance_str = format_rupiah(mock_store.get_current_balance())
         s_val = QLabel(curr_balance_str)
-        s_val.setStyleSheet("font-size: 13px; color: #1B5E20; font-weight: 800;")
+        s_val.setStyleSheet("font-size: 13px; color: #1B5E20; font-weight: 800; background: transparent; border: none;")
         saldo_txt_layout.addWidget(s_title)
         saldo_txt_layout.addWidget(s_val)
 
@@ -221,7 +228,7 @@ class IsiTargetDialog(QDialog):
         main_layout.addWidget(box)
 
     def _on_text_changed(self, text: str):
-        # Auto format number
+        self.err_lbl.hide()
         val = parse_rupiah(text)
         if val > 0:
             formatted = format_rupiah(val, with_prefix=True)
@@ -232,6 +239,17 @@ class IsiTargetDialog(QDialog):
 
     def _on_submit(self):
         raw_text = self.amt_input.text()
+        amt = parse_rupiah(raw_text)
+        curr_balance = mock_store.get_current_balance()
+        collected = self.target_data.get("collected_amount", 0)
+        target_amount = self.target_data.get("target_amount", 0)
+
+        is_valid, err_msg = validate_target_allocation(amt, curr_balance, collected, target_amount)
+        if not is_valid:
+            self.err_lbl.setText(err_msg)
+            self.err_lbl.show()
+            return
+
         target_id = self.target_data.get("id", "")
         self.deposit_confirmed.emit(target_id, raw_text, f"Tabungan ke {self.target_data.get('name', '')}")
         self.accept()

@@ -21,15 +21,29 @@ class SummaryCardWidget(QFrame):
 
     def _get_default_title_color(self, title: str) -> str:
         t_upper = title.upper()
-        if "PEMASUKAN" in t_upper or "SALDO" in t_upper:
-            return "#7FAE82"
+        if "PEMASUKAN" in t_upper or "SALDO" in t_upper and "BERSIH" not in t_upper:
+            return "#5D8A61"
         elif "PENGELUARAN" in t_upper:
-            return "#E57373"
+            return "#C98787"
         elif "TARGET" in t_upper:
-            return "#9575CD"
+            return "#8B7AA3"
         elif "BERSIH" in t_upper:
-            return "#F59E0B"
+            return "#D97706"
         return AppColors.TEXT_SECONDARY
+
+    def _get_icon_container_bg(self, title: str) -> str:
+        t_upper = title.upper()
+        if "SALDO SAAT INI" in t_upper or ("SALDO" in t_upper and "BERSIH" not in t_upper):
+            return "#EBF3EA"
+        elif "PEMASUKAN" in t_upper:
+            return "#E8F5E9"
+        elif "PENGELUARAN" in t_upper:
+            return "#FFEBEE"
+        elif "TARGET" in t_upper:
+            return "#F3E5F5"
+        elif "BERSIH" in t_upper:
+            return "#FEF3C7"
+        return "#F1F5F9"
 
     def _setup_ui(self):
         self.setProperty("class", "card")
@@ -42,6 +56,9 @@ class SummaryCardWidget(QFrame):
                 border: 1px solid {AppColors.BORDER_CARD};
                 border-radius: 14px;
             }}
+            SummaryCardWidget:hover {{
+                border: 1px solid #B5C9B0;
+            }}
             QLabel {{
                 background: transparent;
                 border: none;
@@ -50,34 +67,36 @@ class SummaryCardWidget(QFrame):
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(10)
+        layout.setSpacing(12)
 
-        # Icon
+        # Icon with tinted squircle background
+        box_bg = self._get_icon_container_bg(self._title)
+        icon_frame = QFrame()
+        icon_frame.setFixedSize(46, 46)
+        icon_frame.setStyleSheet(f"""
+            QFrame {{
+                background-color: {box_bg};
+                border-radius: 12px;
+                border: none;
+            }}
+        """)
+        icon_layout = QVBoxLayout(icon_frame)
+        icon_layout.setContentsMargins(8, 8, 8, 8)
+
         if self._svg_icon and os.path.exists(self._svg_icon):
             icon_lbl = QLabel()
-            icon_lbl.setFixedSize(44, 44)
             icon_lbl.setAlignment(Qt.AlignCenter)
             icon_lbl.setStyleSheet("background: transparent; border: none;")
-            icon_lbl.setPixmap(get_svg_pixmap(self._svg_icon, 44, 44))
+            icon_lbl.setPixmap(get_svg_pixmap(self._svg_icon, 28, 28))
             icon_lbl.setScaledContents(True)
-            layout.addWidget(icon_lbl)
-        else:
-            icon_frame = QFrame()
-            icon_frame.setFixedSize(44, 44)
-            icon_frame.setStyleSheet(f"""
-                QFrame {{
-                    background-color: {self._icon_bg};
-                    border-radius: 22px;
-                    border: none;
-                }}
-            """)
-            icon_layout = QHBoxLayout(icon_frame)
-            icon_layout.setContentsMargins(0, 0, 0, 0)
-            icon_lbl = QLabel(self._icon_symbol)
-            icon_lbl.setAlignment(Qt.AlignCenter)
-            icon_lbl.setStyleSheet(f"font-size: 18px; color: {self._icon_fg}; font-weight: bold; background: transparent; border: none;")
             icon_layout.addWidget(icon_lbl)
-            layout.addWidget(icon_frame)
+        else:
+            icon_lbl = QLabel(self._icon_symbol or "•")
+            icon_lbl.setAlignment(Qt.AlignCenter)
+            icon_lbl.setStyleSheet(f"font-size: 16px; color: {self._title_color}; font-weight: bold; background: transparent; border: none;")
+            icon_layout.addWidget(icon_lbl)
+
+        layout.addWidget(icon_frame)
 
         # Texts
         text_layout = QVBoxLayout()

@@ -7,6 +7,7 @@ from PySide6.QtCore import Signal, Slot
 from src.viewmodels.base_viewmodel import BaseViewModel
 from src.core.mock_data import mock_store, TransactionType
 from src.core.utils import parse_rupiah, format_rupiah, format_short_date
+from src.core.validators import validate_amount, validate_date, validate_text_field
 
 class TransactionViewModel(BaseViewModel):
     # Signals for View Binding
@@ -72,27 +73,37 @@ class TransactionViewModel(BaseViewModel):
         notes: str,
         attachment_path: str = "",
     ):
-        """Handles submission event of a new transaction."""
-        amount = parse_rupiah(raw_amount)
-        if amount <= 0:
-            self.transaction_saved.emit(False, "Nominal transaksi tidak valid!")
-            self.notify_toast("Nominal transaksi tidak valid!", "error")
+        """Handles submission event of a new transaction with robust input validation."""
+        is_valid_amt, amount, amt_err = validate_amount(raw_amount, min_amount=1, max_amount=1_000_000_000_000, field_name="Nominal")
+        if not is_valid_amt:
+            self.transaction_saved.emit(False, amt_err)
+            self.notify_toast(amt_err, "error")
             return
 
-        if not category:
-            self.transaction_saved.emit(False, "Silakan pilih kategori!")
-            self.notify_toast("Silakan pilih kategori!", "warning")
+        is_valid_cat, clean_cat, cat_err = validate_text_field(category, "Kategori", min_length=1, max_length=50)
+        if not is_valid_cat:
+            self.transaction_saved.emit(False, cat_err)
+            self.notify_toast(cat_err, "warning")
             return
+
+        date_val = tx_date or format_short_date()
+        is_valid_date, clean_date, date_err = validate_date(date_val, "Tanggal Transaksi")
+        if not is_valid_date:
+            self.transaction_saved.emit(False, date_err)
+            self.notify_toast(date_err, "error")
+            return
+
+        _, clean_notes, _ = validate_text_field(notes, "Keterangan", max_length=self._max_notes_len, allow_empty=True)
 
         # Add to mock store (attachment copy + encryption is transactional
         # from the user's point of view: a failed copy removes the new row).
         try:
             mock_store.add_transaction(
                 tx_type=tx_type,
-                category=category,
+                category=clean_cat,
                 amount=amount,
-                tx_date=tx_date or format_short_date(),
-                notes=notes.strip(),
+                tx_date=clean_date,
+                notes=clean_notes,
                 attachment_path=attachment_path,
             )
         except Exception as exc:

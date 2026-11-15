@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, QDate, Slot, QSize, QUrl
 from PySide6.QtGui import QDesktopServices
 from src.core.constants import AppColors, TransactionType
 from src.core.assets import AppIcons, get_svg_icon, create_svg_label
+from src.core.auth import auth_manager
 from src.viewmodels.history_viewmodel import HistoryViewModel
 from src.views.components.header import HeaderWidget
 from src.views.components.summary_card import SummaryCardWidget
@@ -466,24 +467,36 @@ class HistoryView(QWidget):
             for item in (t_item, j_item, k_item, d_item, n_item, s_item):
                 item.setToolTip(audit_tooltip)
 
-            # Aksi: Delete Button (Reuses shared QIcon instance)
+            # Aksi: Delete Button (Reuses shared QIcon instance & RBAC guard)
             del_btn = QPushButton()
             del_btn.setIcon(del_icon)
             del_btn.setIconSize(QSize(14, 14))
             del_btn.setFixedSize(26, 24)
-            del_btn.setCursor(Qt.PointingHandCursor)
-            del_btn.setStyleSheet("""
-                QPushButton {
-                    background-color: #FFCDD2;
-                    border-radius: 4px;
-                    border: none;
-                }
-                QPushButton:hover {
-                    background-color: #EF9A9A;
-                }
-            """)
             tx_id = tx["id"]
-            del_btn.clicked.connect(lambda checked, tid=tx_id: self.vm.delete_transaction(tid))
+            if auth_manager.can_delete_transactions():
+                del_btn.setCursor(Qt.PointingHandCursor)
+                del_btn.setToolTip("Hapus Transaksi (Admin)")
+                del_btn.setStyleSheet("""
+                    QPushButton {
+                        background-color: #FFCDD2;
+                        border-radius: 4px;
+                        border: none;
+                    }
+                    QPushButton:hover {
+                        background-color: #EF9A9A;
+                    }
+                """)
+                del_btn.clicked.connect(lambda checked, tid=tx_id: self.vm.delete_transaction(tid))
+            else:
+                del_btn.setEnabled(False)
+                del_btn.setToolTip("Akses terbatas: Hanya Admin yang dapat menghapus transaksi")
+                del_btn.setStyleSheet("""
+                    QPushButton {
+                        background-color: #F1F5F9;
+                        border-radius: 4px;
+                        border: none;
+                    }
+                """)
 
             cell_widget = QWidget()
             cw_l = QHBoxLayout(cell_widget)

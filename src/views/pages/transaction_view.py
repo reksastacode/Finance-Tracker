@@ -10,7 +10,8 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QComboBox, QPushButton, QFrame, QDateEdit, QScrollArea,
     QFileDialog)
-from PySide6.QtCore import Qt, QDate, Slot, QSize
+from PySide6.QtCore import Qt, QDate, Slot, QSize, QRegularExpression
+from PySide6.QtGui import QRegularExpressionValidator
 from src.core.constants import AppColors, TransactionType
 from src.core.assets import AppIcons, get_svg_icon, create_svg_label
 from src.viewmodels.transaction_viewmodel import TransactionViewModel
@@ -62,12 +63,12 @@ class TransactionInputView(QWidget):
         # Form Title
         form_title = QLabel("FORM TRANSAKSI")
         form_title.setAlignment(Qt.AlignCenter)
-        form_title.setStyleSheet(f"font-size: 15px; font-weight: 800; color: {AppColors.TEXT_PRIMARY}; letter-spacing: 1px;")
+        form_title.setStyleSheet(f"font-size: 15px; font-weight: 800; color: {AppColors.TEXT_PRIMARY}; letter-spacing: 1px; background: transparent; border: none;")
         card_layout.addWidget(form_title)
         card_layout.addSpacing(4)
 
         # Field 1: Jenis Transaksi
-        card_layout.addWidget(QLabel("Jenis transaksi", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568;"))
+        card_layout.addWidget(QLabel("Jenis transaksi", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568; background: transparent; border: none;"))
         self.jenis_combo = QComboBox()
         self.jenis_combo.setIconSize(QSize(18, 18))
         self.jenis_combo.addItem(get_svg_icon(AppIcons.TX_PEMASUKAN, 18, 18), "  Pemasukan", TransactionType.PEMASUKAN)
@@ -76,14 +77,17 @@ class TransactionInputView(QWidget):
         card_layout.addWidget(self.jenis_combo)
 
         # Field 2: Nominal
-        card_layout.addWidget(QLabel("Nominal", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568;"))
+        card_layout.addWidget(QLabel("Nominal", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568; background: transparent; border: none;"))
         self.nominal_input = QLineEdit()
         self.nominal_input.setPlaceholderText("Rp 0")
         self.nominal_input.setFixedHeight(38)
+        # Regex Validator: allow digits and separators
+        num_rx = QRegularExpression(r"^(\s*Rp\s*)?[\d\.,\s]*$")
+        self.nominal_input.setValidator(QRegularExpressionValidator(num_rx, self))
         card_layout.addWidget(self.nominal_input)
 
         # Field 3: Pilih Kategori
-        card_layout.addWidget(QLabel("Pilih Kategori", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568;"))
+        card_layout.addWidget(QLabel("Pilih Kategori", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568; background: transparent; border: none;"))
         self.kategori_combo = QComboBox()
         self.kategori_combo.setFixedHeight(38)
         card_layout.addWidget(self.kategori_combo)
@@ -92,7 +96,7 @@ class TransactionInputView(QWidget):
         tgl_hdr = QHBoxLayout()
         tgl_hdr.setSpacing(6)
         tgl_hdr.addWidget(create_svg_label(AppIcons.TX_TANGGAL, 16, 16))
-        tgl_hdr.addWidget(QLabel("Tanggal", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568;"))
+        tgl_hdr.addWidget(QLabel("Tanggal", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568; background: transparent; border: none;"))
         tgl_hdr.addStretch()
         card_layout.addLayout(tgl_hdr)
 
@@ -105,7 +109,7 @@ class TransactionInputView(QWidget):
 
         # Field 5: Keterangan (Opsional) + Counter Label
         keterangan_hdr = QHBoxLayout()
-        keterangan_hdr.addWidget(QLabel("Keterangan (opsional)", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568;"))
+        keterangan_hdr.addWidget(QLabel("Keterangan (opsional)", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568; background: transparent; border: none;"))
         keterangan_hdr.addStretch()
         card_layout.addLayout(keterangan_hdr)
 
@@ -118,7 +122,7 @@ class TransactionInputView(QWidget):
         counter_layout = QHBoxLayout()
         counter_layout.addStretch()
         self.char_count_lbl = QLabel("0/100")
-        self.char_count_lbl.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_MUTED};")
+        self.char_count_lbl.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_MUTED}; background: transparent; border: none;")
         counter_layout.addWidget(self.char_count_lbl)
         card_layout.addLayout(counter_layout)
 
@@ -126,7 +130,7 @@ class TransactionInputView(QWidget):
         attach_hdr = QHBoxLayout()
         attach_hdr.setSpacing(6)
         attach_hdr.addWidget(create_svg_label(AppIcons.UTIL_PAPERCLIP, 14, 14))
-        attach_hdr.addWidget(QLabel("Lampiran struk (opsional)", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568;"))
+        attach_hdr.addWidget(QLabel("Lampiran struk (opsional)", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568; background: transparent; border: none;"))
         attach_hdr.addStretch()
         card_layout.addLayout(attach_hdr)
 

@@ -15,6 +15,7 @@ from PySide6.QtCore import Signal, Slot
 
 from src.viewmodels.base_viewmodel import BaseViewModel
 from src.core.mock_data import mock_store, TransactionType
+from src.core.auth import auth_manager
 from src.core.workers import (
     FilterTransactionsWorker,
     BulkDataGeneratorWorker,
@@ -297,7 +298,10 @@ class HistoryViewModel(BaseViewModel):
 
     @Slot(str)
     def delete_transaction(self, tx_id: str):
-        """Handles deleting a transaction and its attachment."""
+        """Handles deleting a transaction with RBAC check."""
+        if not auth_manager.can_delete_transactions():
+            self.notify_toast("Akses ditolak: Hanya Admin yang dapat menghapus transaksi!", "warning")
+            return
         success = mock_store.delete_transaction(tx_id)
         if success:
             self.notify_data_changed()

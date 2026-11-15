@@ -8,17 +8,20 @@ import os
 import uuid
 import random
 import sqlite3
+import hashlib
+import secrets
 import threading
 from typing import List, Optional, Tuple, Dict, Any
 from datetime import datetime
 
-from src.core.constants import TransactionType, TargetPriority
+from src.core.constants import TransactionType, TargetPriority, UserRole
 from src.database.models import (
     AttachmentModel,
     CategoryModel,
     TargetModel,
     TransactionModel,
     TargetAllocationModel,
+    UserModel,
     _current_timestamp_str
 )
 from src.storage.crypto import CryptoError, get_crypto
@@ -176,6 +179,21 @@ class DatabaseManager:
         """)
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_attach_tx ON attachments(transaction_id);")
 
+        # 7. Users Table (Authentication & RBAC)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id TEXT PRIMARY KEY,
+                username TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                salt TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'user',
+                full_name TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);")
+
         # Cache invalidation version.  The row must exist before data triggers
         # can increment it.
         cursor.execute("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('data_version', '0');")
@@ -214,6 +232,15 @@ class DatabaseManager:
             FOR EACH ROW
             BEGIN
                 UPDATE transactions SET updated_at = CURRENT_TIMESTAMP WHERE id = OLD.id;
+            END;
+        """)
+
+        cursor.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_users_updated_at
+            AFTER UPDATE ON users
+            FOR EACH ROW
+            BEGIN
+                UPDATE users SET updated_at = CURRENT_TIMESTAMP WHERE id = OLD.id;
             END;
         """)
 
@@ -438,6 +465,28 @@ class DatabaseManager:
             )
             cursor.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('database_initialized', 'true');")
             cursor.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('base_balance', '0');")
+            conn.commit()
+
+        # 2. Seed Users if table is empty
+        cursor.execute("SELECT COUNT(*) AS cnt FROM users;")
+        user_count = cursor.fetchone()["cnt"]
+        if user_count == 0:
+            now_ts = _current_timestamp_str()
+            admin_salt = secrets.token_hex(16)
+            admin_hash = hashlib.pbkdf2_hmac("sha256", b"admin123", admin_salt.encode(), 100_000).hex()
+            user_salt = secrets.token_hex(16)
+            user_hash = hashlib.pbkdf2_hmac("sha256", b"user123", user_salt.encode(), 100_000).hex()
+
+            cursor.execute(
+                "INSERT INTO users (id, username, password_hash, salt, role, full_name, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+                (str(uuid.uuid4())[:8], "admin", admin_hash, admin_salt, UserRole.ADMIN, "Administrator Keuangan", now_ts, now_ts)
+            )
+            cursor.execute(
+                "INSERT INTO users (id, username, password_hash, salt, role, full_name, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+                (str(uuid.uuid4())[:8], "user", user_hash, user_salt, UserRole.USER, "Operator Keuangan", now_ts, now_ts)
+            )
             conn.commit()
 
         cursor.close()
@@ -1093,6 +1142,95 @@ class DatabaseManager:
             "data_version": self.get_data_version(),
             "status": "Connected & Persistent"
         }
+
+
+    # =========================================================================
+    # USER & AUTH OPERATIONS (RBAC & Authentication)
+    # =========================================================================
+
+    @staticmethod
+    def hash_password(password: str, salt: Optional[str] = None) -> Tuple[str, str]:
+        """Hashes password using PBKDF2-HMAC-SHA256 with 100,000 iterations."""
+        if not salt:
+            salt = secrets.token_hex(16)
+        pwd_hash = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
+        return pwd_hash, salt
+
+    @staticmethod
+    def verify_password(password: str, password_hash: str, salt: str) -> bool:
+        """Verifies candidate password against stored hash and salt using constant-time comparison."""
+        calc_hash = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
+        return secrets.compare_digest(calc_hash, password_hash)
+
+    def create_user(self, username: str, password: str, role: str = UserRole.USER, full_name: str = "") -> UserModel:
+        """Creates a new user with hashed password."""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        user_id = str(uuid.uuid4())[:8]
+        pwd_hash, salt = self.hash_password(password)
+        now_ts = _current_timestamp_str()
+        cursor.execute(
+            "INSERT INTO users (id, username, password_hash, salt, role, full_name, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+            (user_id, username.strip().lower(), pwd_hash, salt, role, full_name.strip() or username, now_ts, now_ts)
+        )
+        conn.commit()
+        cursor.close()
+        return UserModel(user_id, username.strip().lower(), pwd_hash, salt, role, full_name.strip() or username, now_ts, now_ts)
+
+    def authenticate_user(self, username: str, password: str) -> Optional[UserModel]:
+        """Authenticates username and password. Returns UserModel if valid, else None."""
+        user = self.get_user_by_username(username)
+        if not user:
+            return None
+        if self.verify_password(password, user.password_hash, user.salt):
+            return user
+        return None
+
+    def get_user_by_username(self, username: str) -> Optional[UserModel]:
+        """Retrieves user by username (case-insensitive)."""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT id, username, password_hash, salt, role, full_name, created_at, updated_at "
+            "FROM users WHERE LOWER(username) = LOWER(?);",
+            (username.strip(),)
+        )
+        row = cursor.fetchone()
+        cursor.close()
+        if not row:
+            return None
+        return UserModel(
+            id=row["id"],
+            username=row["username"],
+            password_hash=row["password_hash"],
+            salt=row["salt"],
+            role=row["role"],
+            full_name=row["full_name"],
+            created_at=row["created_at"] or _current_timestamp_str(),
+            updated_at=row["updated_at"] or _current_timestamp_str(),
+        )
+
+    def get_all_users(self) -> List[UserModel]:
+        """Lists all registered users."""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, username, password_hash, salt, role, full_name, created_at, updated_at FROM users ORDER BY username ASC;")
+        rows = cursor.fetchall()
+        cursor.close()
+        return [
+            UserModel(
+                id=r["id"],
+                username=r["username"],
+                password_hash=r["password_hash"],
+                salt=r["salt"],
+                role=r["role"],
+                full_name=r["full_name"],
+                created_at=r["created_at"] or _current_timestamp_str(),
+                updated_at=r["updated_at"] or _current_timestamp_str(),
+            )
+            for r in rows
+        ]
 
 
 def get_db() -> DatabaseManager:

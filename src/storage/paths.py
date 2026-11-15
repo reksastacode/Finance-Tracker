@@ -56,6 +56,10 @@ class StoragePaths:
     def temp_dir(self) -> Path:
         return self.base_dir / "temp"
 
+    @property
+    def logs_dir(self) -> Path:
+        return self.base_dir / "logs"
+
     def ensure(self) -> "StoragePaths":
         """Creates all storage directories if they do not exist yet."""
         for directory in (
@@ -66,6 +70,7 @@ class StoragePaths:
             self.exports_dir,
             self.secrets_dir,
             self.temp_dir,
+            self.logs_dir,
         ):
             directory.mkdir(parents=True, exist_ok=True)
         return self

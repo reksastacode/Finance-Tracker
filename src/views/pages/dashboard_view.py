@@ -151,7 +151,7 @@ class DashboardView(QWidget):
         rb_hdr = QHBoxLayout()
         rb_icon = create_svg_label(AppIcons.DASHBOARD_RECENT_TX, 22, 22)
         rb_title = ElidedLabel("Transaksi Terbaru")
-        rb_title.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {AppColors.TEXT_PRIMARY};")
+        rb_title.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
         rb_hdr.addWidget(rb_icon)
         rb_hdr.addWidget(rb_title, 1)
 
@@ -270,10 +270,10 @@ class DashboardView(QWidget):
             left_c = QVBoxLayout()
             left_c.setSpacing(3)
             name_l = ElidedLabel(t["name"])
-            name_l.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {AppColors.TEXT_PRIMARY};")
+            name_l.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
             amount_text = f"{t['collected_formatted']} / {t['target_formatted']}"
             amt_l = ElidedLabel(amount_text)
-            amt_l.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY};")
+            amt_l.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; background: transparent; border: none;")
             left_c.addWidget(name_l)
             left_c.addWidget(amt_l)
 
@@ -299,7 +299,7 @@ class DashboardView(QWidget):
             """)
             pct_l = QLabel(f"{t['progress_percent']}%")
             pct_l.setAlignment(Qt.AlignCenter)
-            pct_l.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; font-weight: 700;")
+            pct_l.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; font-weight: 700; background: transparent; border: none;")
             mid_c.addWidget(pbar)
             mid_c.addWidget(pct_l)
 
@@ -367,16 +367,16 @@ class DashboardView(QWidget):
             # Icon
             icon_str = "⬆" if tx["type"] == "Pemasukan" else ("⬇" if tx["type"] == "Pengeluaran" else "🎯")
             icon_lbl = QLabel(icon_str)
-            icon_lbl.setStyleSheet(f"color: {tx['color']}; font-size: 14px; font-weight: bold;")
+            icon_lbl.setStyleSheet(f"color: {tx['color']}; font-size: 14px; font-weight: bold; background: transparent; border: none;")
 
             # Title & Subtitle
             t_col = QVBoxLayout()
             t_col.setSpacing(2)
             title = ElidedLabel(tx["title"])
-            title.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {AppColors.TEXT_PRIMARY};")
+            title.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
             cat_text = f"{tx['category']} • {tx['type']}"
             cat_type = ElidedLabel(cat_text)
-            cat_type.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY};")
+            cat_type.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; background: transparent; border: none;")
             t_col.addWidget(title)
             t_col.addWidget(cat_type)
 
@@ -385,10 +385,10 @@ class DashboardView(QWidget):
             r_col.setSpacing(2)
             amt = ElidedLabel(tx["amount_formatted"])
             amt.setAlignment(Qt.AlignRight)
-            amt.setStyleSheet(f"font-size: 13px; font-weight: 800; color: {tx['color']};")
+            amt.setStyleSheet(f"font-size: 13px; font-weight: 800; color: {tx['color']}; background: transparent; border: none;")
             dt = ElidedLabel(tx["date"])
             dt.setAlignment(Qt.AlignRight)
-            dt.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY};")
+            dt.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; background: transparent; border: none;")
             r_col.addWidget(amt)
             r_col.addWidget(dt)
 

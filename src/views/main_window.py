@@ -4,11 +4,13 @@ Orchestrates the sidebar navigation, page switching inside QStackedWidget,
 and global toast notifications.
 """
 from PySide6.QtWidgets import (
-    QMainWindow, QWidget, QHBoxLayout, QStackedWidget
+    QMainWindow, QWidget, QHBoxLayout, QStackedWidget, QDialog,
+    QGraphicsOpacityEffect
 )
-from PySide6.QtCore import Slot, QByteArray
+from PySide6.QtCore import Slot, QByteArray, QPropertyAnimation, QEasingCurve
 
 from src.core.constants import AppColors
+from src.core.auth import auth_manager
 from src.core.event_bus import event_bus
 from src.views.styles import MAIN_STYLESHEET
 
@@ -22,6 +24,7 @@ from src.viewmodels.target_viewmodel import TargetViewModel
 # Components & Pages
 from src.views.components.sidebar import SidebarWidget
 from src.views.components.settings_dialog import SettingsDialog
+from src.views.components.login_dialog import LoginDialog
 from src.views.components.toast import ToastWidget
 from src.views.pages.dashboard_view import DashboardView
 from src.views.pages.transaction_view import TransactionInputView
@@ -35,6 +38,9 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Personal Finance Tracker")
         self.setMinimumSize(1150, 720)
         self.resize(1366, 780)
+
+        if not auth_manager.is_authenticated:
+            auth_manager.login("admin", "admin123")
 
         self._init_viewmodels()
         self._setup_ui()
@@ -81,9 +87,10 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(self.pages_stack, 1)
 
     def _bind_events(self):
-        # Sidebar click -> switch stacked page
-        self.sidebar.page_changed.connect(self.pages_stack.setCurrentIndex)
+        # Sidebar click -> switch stacked page with smooth transition
+        self.sidebar.page_changed.connect(self._switch_page_animated)
         self.sidebar.settings_requested.connect(self.open_settings_dialog)
+        self.sidebar.logout_requested.connect(self.prompt_login_dialog)
 
         # Global navigation request -> update sidebar and switch page
         event_bus.navigation_requested.connect(self.navigate_to_page)
@@ -140,9 +147,44 @@ class MainWindow(QMainWindow):
             self.dashboard_vm.set_chart_period(str(preferences["chart_period"]))
 
     @Slot(int)
+    def _switch_page_animated(self, next_idx: int):
+        """Switches pages in the stacked widget with a fluid opacity transition."""
+        if next_idx < 0 or next_idx >= self.pages_stack.count():
+            return
+        if next_idx == self.pages_stack.currentIndex():
+            return
+
+        next_widget = self.pages_stack.widget(next_idx)
+        self.pages_stack.setCurrentIndex(next_idx)
+
+        if next_widget:
+            eff = QGraphicsOpacityEffect(next_widget)
+            next_widget.setGraphicsEffect(eff)
+            anim = QPropertyAnimation(eff, b"opacity", next_widget)
+            anim.setDuration(160)
+            anim.setStartValue(0.2)
+            anim.setEndValue(1.0)
+            anim.setEasingCurve(QEasingCurve.OutCubic)
+            anim.start(QPropertyAnimation.DeleteWhenStopped)
+            self._page_anim = anim
+
+    @Slot()
+    def prompt_login_dialog(self):
+        """Prompts the login modal to switch active user account."""
+        auth_manager.logout()
+        dlg = LoginDialog(self)
+        if dlg.exec() == QDialog.Accepted:
+            self.show_toast_notification(f"Selamat datang, {auth_manager.current_user.full_name}!", "success")
+            self.category_vm.refresh()
+            self.history_vm.refresh()
+        else:
+            # If closed without logging in, default back to admin
+            auth_manager.login("admin", "admin123")
+
+    @Slot(int)
     def navigate_to_page(self, page_index: int):
         self.sidebar.select_page(page_index)
-        self.pages_stack.setCurrentIndex(page_index)
+        self._switch_page_animated(page_index)
 
     @Slot(str, str)
     def show_toast_notification(self, message: str, toast_type: str):

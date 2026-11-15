@@ -55,3 +55,9 @@ class ToastType(str, Enum):
     INFO = "info"
     WARNING = "warning"
     ERROR = "error"
+
+
+class UserRole(str, Enum):
+    ADMIN = "admin"
+    USER = "user"
+

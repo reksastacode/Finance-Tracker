@@ -10,18 +10,21 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Slot, Signal, QSize
 from src.core.constants import AppColors, TransactionType
 from src.core.assets import AppIcons, get_svg_icon, create_svg_label
+from src.core.auth import auth_manager
+from src.core.validators import validate_text_field
 from src.viewmodels.category_viewmodel import CategoryViewModel
 from src.views.components.header import HeaderWidget
+from src.views.components.elided_label import ElidedLabel
 
 class CategoryDialog(QDialog):
-    """Modal dialog for creating or updating a category."""
+    """Modal dialog for creating or updating a category with input validation."""
     def __init__(self, cat_type: str, edit_data: dict = None, parent=None):
         super().__init__(parent)
         self.cat_type = cat_type
         self.edit_data = edit_data
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setFixedSize(460, 340)
+        self.setFixedSize(460, 360)
         self._setup_ui()
 
     def _setup_ui(self):
@@ -36,38 +39,80 @@ class CategoryDialog(QDialog):
                 border: 1px solid {AppColors.BORDER_CARD};
                 border-radius: 16px;
             }}
-            QFrame#categoryDialogBox QLabel {{
+            QLabel {{
                 background: transparent;
                 border: none;
             }}
         """)
         box_layout = QVBoxLayout(box)
         box_layout.setContentsMargins(24, 20, 24, 20)
-        box_layout.setSpacing(14)
+        box_layout.setSpacing(12)
 
         # Title
         title_text = "EDIT KATEGORI" if self.edit_data else "TAMBAH KATEGORI"
         sub_text = f"Kelola kategori {self.cat_type.lower()} baru untuk keuanganmu"
 
         lbl_title = QLabel(title_text)
-        lbl_title.setStyleSheet(f"font-size: 15px; font-weight: 800; color: {AppColors.TEXT_PRIMARY};")
+        lbl_title.setStyleSheet(f"font-size: 16px; font-weight: 800; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
         lbl_sub = QLabel(sub_text)
-        lbl_sub.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY};")
+        lbl_sub.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; background: transparent; border: none;")
 
         box_layout.addWidget(lbl_title)
         box_layout.addWidget(lbl_sub)
 
+        # Error label
+        self.err_lbl = QLabel("")
+        self.err_lbl.setStyleSheet("color: #E53935; font-size: 11px; font-weight: 600; background: transparent; border: none;")
+        self.err_lbl.hide()
+        box_layout.addWidget(self.err_lbl)
+
         # Fields
-        box_layout.addWidget(QLabel("Nama Kategori", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568;"))
+        lbl_name = QLabel("Nama Kategori")
+        lbl_name.setStyleSheet("font-size: 12px; font-weight: 600; color: #4A5568; background: transparent; border: none;")
+        box_layout.addWidget(lbl_name)
+
         self.name_input = QLineEdit()
-        self.name_input.setPlaceholderText("Masukan kategori yang akan dimasukan")
+        self.name_input.setPlaceholderText("Masukkan nama kategori (contoh: Belanja Bulanan)")
+        self.name_input.setFixedHeight(36)
+        self.name_input.setStyleSheet(f"""
+            QLineEdit {{
+                background-color: #F8FAFC;
+                border: 1px solid {AppColors.BORDER_LIGHT};
+                border-radius: 8px;
+                padding: 0 12px;
+                font-size: 12px;
+                color: {AppColors.TEXT_PRIMARY};
+            }}
+            QLineEdit:focus {{
+                border: 1px solid {AppColors.PRIMARY_BUTTON};
+                background-color: #FFFFFF;
+            }}
+        """)
         if self.edit_data:
             self.name_input.setText(self.edit_data.get("name", ""))
         box_layout.addWidget(self.name_input)
 
-        box_layout.addWidget(QLabel("Deskripsi (Opsional)", styleSheet="font-size: 12px; font-weight: 600; color: #4A5568;"))
+        lbl_desc = QLabel("Deskripsi (Opsional)")
+        lbl_desc.setStyleSheet("font-size: 12px; font-weight: 600; color: #4A5568; background: transparent; border: none;")
+        box_layout.addWidget(lbl_desc)
+
         self.desc_input = QLineEdit()
-        self.desc_input.setPlaceholderText("Tambahkan deskripsi untuk kategori (opsional)")
+        self.desc_input.setPlaceholderText("Tambahkan catatan singkat mengenai kategori ini")
+        self.desc_input.setFixedHeight(36)
+        self.desc_input.setStyleSheet(f"""
+            QLineEdit {{
+                background-color: #F8FAFC;
+                border: 1px solid {AppColors.BORDER_LIGHT};
+                border-radius: 8px;
+                padding: 0 12px;
+                font-size: 12px;
+                color: {AppColors.TEXT_PRIMARY};
+            }}
+            QLineEdit:focus {{
+                border: 1px solid {AppColors.PRIMARY_BUTTON};
+                background-color: #FFFFFF;
+            }}
+        """)
         if self.edit_data:
             self.desc_input.setText(self.edit_data.get("description", ""))
         box_layout.addWidget(self.desc_input)
@@ -108,13 +153,23 @@ class CategoryDialog(QDialog):
                 background-color: {AppColors.PRIMARY_BUTTON_HOVER};
             }}
         """)
-        save_btn.clicked.connect(self.accept)
+        save_btn.clicked.connect(self._validate_and_submit)
 
         btn_layout.addWidget(batal_btn)
         btn_layout.addWidget(save_btn)
         box_layout.addLayout(btn_layout)
 
         main_layout.addWidget(box)
+
+    def _validate_and_submit(self):
+        val = self.name_input.text()
+        is_valid, clean_val, err = validate_text_field(val, "Nama Kategori", min_length=2, max_length=50)
+        if not is_valid:
+            self.err_lbl.setText(err)
+            self.err_lbl.show()
+            self.name_input.setFocus()
+            return
+        self.accept()
 
 
 class CategoryCard(QFrame):
@@ -136,7 +191,14 @@ class CategoryCard(QFrame):
             CategoryCard {{
                 background-color: {AppColors.CARD_BG};
                 border: 1px solid {AppColors.BORDER_CARD};
-                border-radius: 12px;
+                border-radius: 14px;
+            }}
+            CategoryCard:hover {{
+                border: 1px solid #B5C9B0;
+            }}
+            QLabel {{
+                background: transparent;
+                border: none;
             }}
         """)
 
@@ -145,67 +207,73 @@ class CategoryCard(QFrame):
         layout.setSpacing(6)
 
         # Name
-        name_lbl = QLabel(self.cat_data.get("name", ""))
+        name_lbl = ElidedLabel(self.cat_data.get("name", ""))
         name_lbl.setAlignment(Qt.AlignCenter)
-        name_lbl.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {AppColors.TEXT_PRIMARY};")
+        name_lbl.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
         layout.addWidget(name_lbl)
 
-        # Dashed line
+        # Subtle clean hairline divider (no harsh dashed lines)
         sep = QFrame()
-        sep.setFrameShape(QFrame.HLine)
-        sep.setStyleSheet("border-top: 1px dashed #CBD5E0; max-height: 1px;")
+        sep.setFixedHeight(1)
+        sep.setStyleSheet("background-color: #F1EFEA; border: none;")
         layout.addWidget(sep)
 
         # Description
-        desc_lbl = QLabel(self.cat_data.get("description", ""))
+        desc_lbl = QLabel(self.cat_data.get("description", "") or "Tidak ada deskripsi.")
         desc_lbl.setWordWrap(True)
         desc_lbl.setAlignment(Qt.AlignCenter)
-        desc_lbl.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY};")
-        layout.addWidget(desc_lbl)
+        desc_lbl.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; line-height: 15px; background: transparent; border: none;")
+        layout.addWidget(desc_lbl, stretch=1)
 
-        layout.addStretch()
-
-        # Action buttons (Edit & Delete)
+        # Action buttons (Edit & Delete) - Enforce RBAC
         act_layout = QHBoxLayout()
-        act_layout.setSpacing(8)
+        act_layout.setSpacing(6)
         act_layout.addStretch()
 
-        edit_btn = QPushButton()
-        edit_btn.setIcon(get_svg_icon(AppIcons.CAT_EDIT, 14, 14))
-        edit_btn.setIconSize(QSize(14, 14))
-        edit_btn.setFixedSize(28, 26)
-        edit_btn.setCursor(Qt.PointingHandCursor)
-        edit_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #FFB74D;
-                border-radius: 6px;
-                border: none;
-            }
-            QPushButton:hover {
-                background-color: #FFA726;
-            }
-        """)
-        edit_btn.clicked.connect(lambda: self.edit_clicked.emit(self.cat_data))
+        if auth_manager.can_manage_categories():
+            edit_btn = QPushButton()
+            edit_btn.setIcon(get_svg_icon(AppIcons.CAT_EDIT, 14, 14))
+            edit_btn.setIconSize(QSize(14, 14))
+            edit_btn.setFixedSize(28, 26)
+            edit_btn.setCursor(Qt.PointingHandCursor)
+            edit_btn.setToolTip("Edit Kategori")
+            edit_btn.setStyleSheet("""
+                QPushButton {
+                    background-color: #FFF8E1;
+                    border-radius: 6px;
+                    border: 1px solid #FFE082;
+                }
+                QPushButton:hover {
+                    background-color: #FFE082;
+                }
+            """)
+            edit_btn.clicked.connect(lambda: self.edit_clicked.emit(self.cat_data))
 
-        del_btn = QPushButton()
-        del_btn.setIcon(get_svg_icon(AppIcons.CAT_DELETE, 14, 14))
-        del_btn.setIconSize(QSize(14, 14))
-        del_btn.setFixedSize(28, 26)
-        del_btn.setCursor(Qt.PointingHandCursor)
-        del_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #E57373;
-                border-radius: 6px;
-                border: none;
-            }
-            QPushButton:hover {
-                background-color: #EF5350;
-            }
-        """)
-        del_btn.clicked.connect(lambda: self.delete_clicked.emit(self.cat_data.get("id", "")))
+            del_btn = QPushButton()
+            del_btn.setIcon(get_svg_icon(AppIcons.CAT_DELETE, 14, 14))
+            del_btn.setIconSize(QSize(14, 14))
+            del_btn.setFixedSize(28, 26)
+            del_btn.setCursor(Qt.PointingHandCursor)
+            del_btn.setToolTip("Hapus Kategori")
+            del_btn.setStyleSheet("""
+                QPushButton {
+                    background-color: #FFEBEE;
+                    border-radius: 6px;
+                    border: 1px solid #FFCDD2;
+                }
+                QPushButton:hover {
+                    background-color: #FFCDD2;
+                }
+            """)
+            del_btn.clicked.connect(lambda: self.delete_clicked.emit(self.cat_data.get("id", "")))
 
-        act_layout.addWidget(edit_btn)
-        act_layout.addWidget(del_btn)
+            act_layout.addWidget(edit_btn)
+            act_layout.addWidget(del_btn)
+        else:
+            lock_info = QLabel("Khusus Admin")
+            lock_info.setStyleSheet("font-size: 10px; color: #A0AEC0; font-style: italic; background: transparent; border: none;")
+            act_layout.addWidget(lock_info)
+
         layout.addLayout(act_layout)
 
 
@@ -351,6 +419,9 @@ class CategoryView(QWidget):
             self.grid_layout.addWidget(card, row, col)
 
     def _on_add_category_clicked(self):
+        if not auth_manager.can_manage_categories():
+            self.vm.notify_toast("Akses dibatasi: Hanya Admin yang dapat menambah kategori.", "warning")
+            return
         dlg = CategoryDialog(self._current_tab, parent=self)
         if dlg.exec() == QDialog.Accepted:
             name = dlg.name_input.text()
@@ -358,6 +429,9 @@ class CategoryView(QWidget):
             self.vm.add_category(name, self._current_tab, desc)
 
     def _on_edit_category_clicked(self, cat_data: dict):
+        if not auth_manager.can_manage_categories():
+            self.vm.notify_toast("Akses dibatasi: Hanya Admin yang dapat mengubah kategori.", "warning")
+            return
         dlg = CategoryDialog(self._current_tab, edit_data=cat_data, parent=self)
         if dlg.exec() == QDialog.Accepted:
             name = dlg.name_input.text()
