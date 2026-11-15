@@ -62,7 +62,7 @@ class CalendarWidget(QFrame):
         month_items = [f"{m} {self.year}" for m in BULAN]
         self.month_combo.addItems(month_items)
         self.month_combo.setCurrentIndex(max(0, self.month - 1))
-        self.month_combo.setFixedWidth(165)
+        self.month_combo.setMinimumWidth(185)
         self.month_combo.setFixedHeight(34)
         self.month_combo.currentIndexChanged.connect(self._on_month_combo_changed)
         header_layout.addWidget(self.month_combo)

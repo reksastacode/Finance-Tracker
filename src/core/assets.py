@@ -15,6 +15,9 @@ _PROJECT_ROOT = os.path.dirname(os.path.dirname(_CURRENT_DIR))
 ASSETS_DIR = os.path.join(_PROJECT_ROOT, "assets")
 
 class AppIcons:
+    # 0. APP BRAND
+    APP_LOGO = os.path.join(ASSETS_DIR, "app_logo.svg")
+
     # 1. DASHBOARD
     DASHBOARD_MENU = os.path.join(ASSETS_DIR, "1. DASHBOARD", "Menu Dashboard Icon (Dashboard Menu).svg")
     DASHBOARD_SALDO = os.path.join(ASSETS_DIR, "1. DASHBOARD", "Saldo Icon (Dashboard Menu).svg")

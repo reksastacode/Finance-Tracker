@@ -19,6 +19,7 @@ class ElidedLabel(QLabel):
         super().__init__(parent)
         self._full_text = ""
         self.setMinimumWidth(0)
+        self.setContentsMargins(0, 1, 0, 1)
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         self.setText(text or "")
 
@@ -26,13 +27,14 @@ class ElidedLabel(QLabel):
     # Size hints
     # ------------------------------------------------------------------
     def minimumSizeHint(self) -> QSize:
-        height = super().minimumSizeHint().height()
+        height = max(super().minimumSizeHint().height(), self.fontMetrics().height() + 4)
         return QSize(0, height)
 
     def sizeHint(self) -> QSize:
         base = super().sizeHint()
         text_width = self.fontMetrics().horizontalAdvance(self._full_text)
-        return QSize(max(base.width(), text_width), base.height())
+        height = max(base.height(), self.fontMetrics().height() + 4)
+        return QSize(max(base.width(), text_width), height)
 
     # ------------------------------------------------------------------
     # Text handling

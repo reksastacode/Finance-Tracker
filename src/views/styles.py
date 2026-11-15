@@ -2,12 +2,12 @@
 Application Stylesheet (QSS) for Keuangan Mandiri.
 Implements modern UI styling
 """
-from src.core.constants import AppColors
+from src.core.constants import AppColors, AppFonts
 
 MAIN_STYLESHEET = f"""
 /* Global Reset & Base */
 QWidget {{
-    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+    font-family: {AppFonts.FAMILY_STACK};
     color: {AppColors.TEXT_PRIMARY};
     font-size: 14px;
 }}
@@ -30,7 +30,7 @@ QToolTip {{
     border-radius: 6px;
     padding: 6px 10px;
     font-size: 11px;
-    font-family: 'Segoe UI', -apple-system, sans-serif;
+    font-family: {AppFonts.FAMILY_STACK};
 }}
 
 /* ScrollArea */
@@ -154,8 +154,8 @@ QLineEdit, QTextEdit, QPlainTextEdit, QDateEdit, QComboBox {{
     background-color: #FFFFFF;
     border: 1.5px solid {AppColors.BORDER_LIGHT};
     border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 14px;
+    padding: 6px 12px;
+    font-size: 13px;
     color: {AppColors.TEXT_PRIMARY};
     selection-background-color: {AppColors.PRIMARY_BUTTON};
 }}
@@ -163,6 +163,15 @@ QLineEdit, QTextEdit, QPlainTextEdit, QDateEdit, QComboBox {{
 QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QDateEdit:focus, QComboBox:focus {{
     border: 1.5px solid {AppColors.PRIMARY_BUTTON};
     background-color: #FFFFFF;
+}}
+
+QLineEdit {{
+    padding: 4px 10px;
+    min-height: 24px;
+}}
+
+QLineEdit::placeholder {{
+    color: #94A3B8;
 }}
 
 QComboBox {{
@@ -185,6 +194,69 @@ QComboBox QAbstractItemView {{
     selection-background-color: {AppColors.PEMASUKAN_LIGHT};
     selection-color: {AppColors.TEXT_PRIMARY};
     padding: 6px;
+}}
+
+/* QCalendarWidget Popup */
+QCalendarWidget {{
+    background-color: #FFFFFF;
+    border: 1px solid {AppColors.BORDER_CARD};
+    border-radius: 10px;
+}}
+
+QCalendarWidget QWidget#qt_calendar_navigationbar {{
+    background-color: {AppColors.BACKGROUND};
+    min-height: 42px;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom: 1px solid {AppColors.BORDER_CARD};
+}}
+
+QCalendarWidget QToolButton {{
+    color: {AppColors.TEXT_PRIMARY};
+    background-color: transparent;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 6px;
+    padding: 2px 8px;
+    height: 30px;
+}}
+
+QCalendarWidget QToolButton:hover {{
+    background-color: {AppColors.BORDER_LIGHT};
+}}
+
+QCalendarWidget QToolButton#qt_calendar_prevmonth,
+QCalendarWidget QToolButton#qt_calendar_nextmonth {{
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+}}
+
+QCalendarWidget QToolButton#qt_calendar_monthbutton,
+QCalendarWidget QToolButton#qt_calendar_yearbutton {{
+    padding: 2px 10px;
+    min-width: 65px;
+    height: 30px;
+}}
+
+QCalendarWidget QSpinBox {{
+    font-size: 13px;
+    font-weight: 700;
+    color: {AppColors.TEXT_PRIMARY};
+    background-color: #FFFFFF;
+    selection-background-color: {AppColors.PRIMARY_BUTTON};
+    selection-color: #FFFFFF;
+    border: 1px solid {AppColors.BORDER_LIGHT};
+    border-radius: 6px;
+    min-height: 28px;
+    padding: 2px 4px;
+}}
+
+QCalendarWidget QTableView {{
+    background-color: #FFFFFF;
+    selection-background-color: {AppColors.PRIMARY_BUTTON};
+    selection-color: #FFFFFF;
+    font-size: 12px;
 }}
 
 /* Labels */

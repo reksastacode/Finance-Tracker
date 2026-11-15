@@ -386,8 +386,10 @@ class TargetView(QWidget):
         self.cached_targets = targets
         while self.grid_layout.count():
             item = self.grid_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            w = item.widget()
+            if w:
+                w.setParent(None)
+                w.deleteLater()
 
         cols = 3
         for idx, t in enumerate(targets):
@@ -403,8 +405,10 @@ class TargetView(QWidget):
     def _on_allocations_updated(self, allocs: list):
         while self.activity_items_layout.count():
             item = self.activity_items_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            w = item.widget()
+            if w:
+                w.setParent(None)
+                w.deleteLater()
 
         for a in allocs[:3]:
             row = QFrame()

@@ -105,7 +105,7 @@ class SidebarWidget(QWidget):
         brand_layout.setSpacing(10)
         brand_layout.setAlignment(Qt.AlignCenter)
 
-        coin_logo = create_svg_label(AppIcons.DASHBOARD_SALDO, 34, 34)
+        coin_logo = create_svg_label(AppIcons.APP_LOGO, 36, 36)
 
         text_col = QVBoxLayout()
         text_col.setSpacing(1)

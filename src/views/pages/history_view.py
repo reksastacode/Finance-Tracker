@@ -86,7 +86,7 @@ class HistoryView(QWidget):
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Cari keterangan/kategori...")
         self.search_input.setClearButtonEnabled(True)
-        self.search_input.setFixedHeight(34)
+        self.search_input.setFixedHeight(36)
         self.search_input.textChanged.connect(self.vm.set_search_text)
         self.search_input.returnPressed.connect(self._on_filter_clicked)
         c0.addWidget(self.search_input)
@@ -98,7 +98,7 @@ class HistoryView(QWidget):
         c1.addWidget(QLabel("Jenis Transaksi", styleSheet="font-size: 11px; font-weight: 600; color: #4A5568;"))
         self.combo_type = QComboBox()
         self.combo_type.addItems(["Semua", "Pemasukan", "Pengeluaran", "Target"])
-        self.combo_type.setFixedHeight(34)
+        self.combo_type.setFixedHeight(36)
         c1.addWidget(self.combo_type)
         f_row1.addLayout(c1, 1)
 
@@ -108,7 +108,7 @@ class HistoryView(QWidget):
         c2.addWidget(QLabel("Kategori", styleSheet="font-size: 11px; font-weight: 600; color: #4A5568;"))
         self.combo_cat = QComboBox()
         self.combo_cat.addItems(["Semua"])
-        self.combo_cat.setFixedHeight(34)
+        self.combo_cat.setFixedHeight(36)
         c2.addWidget(self.combo_cat)
         f_row1.addLayout(c2, 1)
 
@@ -126,7 +126,7 @@ class HistoryView(QWidget):
         self.start_date_edit.setCalendarPopup(True)
         self.start_date_edit.setDate(QDate(today_dt.year(), today_dt.month(), 1))
         self.start_date_edit.setDisplayFormat("dd/MM/yyyy")
-        self.start_date_edit.setFixedHeight(34)
+        self.start_date_edit.setFixedHeight(36)
         c3.addWidget(self.start_date_edit)
         f_row2.addLayout(c3, 1)
 
@@ -143,7 +143,7 @@ class HistoryView(QWidget):
         self.end_date_edit.setCalendarPopup(True)
         self.end_date_edit.setDate(today_dt)
         self.end_date_edit.setDisplayFormat("dd/MM/yyyy")
-        self.end_date_edit.setFixedHeight(34)
+        self.end_date_edit.setFixedHeight(36)
         c4.addWidget(self.end_date_edit)
         f_row2.addLayout(c4, 1)
 
@@ -409,6 +409,7 @@ class HistoryView(QWidget):
             w = self.table.cellWidget(r, 6)
             if w is not None:
                 self.table.removeCellWidget(r, 6)
+                w.setParent(None)
                 w.deleteLater()
         self.table.clearContents()
 

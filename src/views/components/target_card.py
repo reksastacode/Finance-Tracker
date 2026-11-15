@@ -58,8 +58,9 @@ class TargetCardWidget(QFrame):
 
         # Top: Title and Priority Badge
         top_layout = QHBoxLayout()
+        top_layout.setContentsMargins(0, 2, 0, 0)
         title_lbl = QLabel(self.target_data.get("name", "Target"))
-        title_lbl.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
+        title_lbl.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none; padding-top: 1px;")
         top_layout.addWidget(title_lbl)
         top_layout.addStretch()
 

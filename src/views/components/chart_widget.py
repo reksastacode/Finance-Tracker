@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QPointF, Signal
 from PySide6.QtGui import QPainter, QPen, QBrush, QColor, QFont, QPainterPath
-from src.core.constants import AppColors
+from src.core.constants import AppColors, AppFonts
 from src.views.components.elided_label import ElidedLabel
 
 class ChartCanvas(QWidget):
@@ -50,7 +50,7 @@ class ChartCanvas(QWidget):
 
         # Y-Grid and labels
         y_steps = 6
-        painter.setFont(QFont("Segoe UI", 10))
+        painter.setFont(QFont(AppFonts.PRIMARY, 10))
         
         for i in range(y_steps + 1):
             val = (self.max_val / y_steps) * i
@@ -116,7 +116,7 @@ class ChartCanvas(QWidget):
             total_lbls = len(self.labels)
             step_x = plot_w / (total_lbls - 1) if total_lbls > 1 else plot_w
             painter.setPen(QPen(QColor(AppColors.TEXT_SECONDARY)))
-            painter.setFont(QFont("Segoe UI", 10))
+            painter.setFont(QFont(AppFonts.PRIMARY, 10))
 
             if total_lbls > 12:
                 for idx in range(total_lbls):

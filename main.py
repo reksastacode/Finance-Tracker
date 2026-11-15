@@ -15,8 +15,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PySide6.QtWidgets import QApplication, QDialog
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QFontDatabase
 
+from src.core.constants import AppFonts
 from src.core.logger import get_logger, setup_logger
 from src.core.auth import auth_manager
 from src.database.db_manager import get_db
@@ -63,8 +64,15 @@ def main():
     app.setApplicationName("Keuangan Mandiri")
     app.setApplicationDisplayName("Keuangan Mandiri")
 
+    # Load application fonts
+    fonts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")
+    if os.path.exists(fonts_dir):
+        for font_file in os.listdir(fonts_dir):
+            if font_file.endswith(".ttf") or font_file.endswith(".otf"):
+                QFontDatabase.addApplicationFont(os.path.join(fonts_dir, font_file))
+
     # Set base font
-    font = QFont("Segoe UI", 10)
+    font = QFont(AppFonts.PRIMARY, 10)
     font.setStyleHint(QFont.SansSerif)
     app.setFont(font)
 

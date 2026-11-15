@@ -38,6 +38,11 @@ class AppColors:
     SIDEBAR_ITEM_ACTIVE = "#8EA789"
 
 
+class AppFonts:
+    PRIMARY = "Plus Jakarta Sans"
+    FAMILY_STACK = "'Plus Jakarta Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif"
+
+
 class TransactionType(str, Enum):
     PEMASUKAN = "Pemasukan"
     PENGELUARAN = "Pengeluaran"

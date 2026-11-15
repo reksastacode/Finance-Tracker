@@ -236,8 +236,10 @@ class DashboardView(QWidget):
         # Clear items
         while self.target_items_layout.count():
             child = self.target_items_layout.takeAt(0)
-            if child.widget():
-                child.widget().deleteLater()
+            w = child.widget()
+            if w:
+                w.setParent(None)
+                w.deleteLater()
 
         if not targets:
             empty_lbl = QLabel("Belum ada target keuangan aktif.")
@@ -268,9 +270,10 @@ class DashboardView(QWidget):
 
             # Left Col
             left_c = QVBoxLayout()
+            left_c.setContentsMargins(0, 1, 0, 1)
             left_c.setSpacing(3)
             name_l = ElidedLabel(t["name"])
-            name_l.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
+            name_l.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none; padding-top: 1px;")
             amount_text = f"{t['collected_formatted']} / {t['target_formatted']}"
             amt_l = ElidedLabel(amount_text)
             amt_l.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; background: transparent; border: none;")
@@ -334,8 +337,10 @@ class DashboardView(QWidget):
     def _on_recent_tx_updated(self, transactions: list):
         while self.recent_items_layout.count():
             child = self.recent_items_layout.takeAt(0)
-            if child.widget():
-                child.widget().deleteLater()
+            w = child.widget()
+            if w:
+                w.setParent(None)
+                w.deleteLater()
 
         if not transactions:
             empty_lbl = QLabel("Belum ada catatan transaksi.")

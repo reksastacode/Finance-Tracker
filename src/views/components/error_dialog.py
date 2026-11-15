@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QClipboard
-from src.core.constants import AppColors
+from src.core.constants import AppColors, AppFonts
 
 class GlobalErrorDialog(QDialog):
     def __init__(self, exc_type, exc_value, exc_tb, parent=None):
@@ -26,7 +26,7 @@ class GlobalErrorDialog(QDialog):
         self.setStyleSheet(f"""
             QDialog {{
                 background-color: #FFFFFF;
-                font-family: 'Segoe UI', sans-serif;
+                font-family: {AppFonts.FAMILY_STACK};
             }}
             QLabel {{
                 background: transparent;

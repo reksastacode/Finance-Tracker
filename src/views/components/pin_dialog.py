@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QRegularExpression
 from PySide6.QtGui import QRegularExpressionValidator
-from src.core.constants import AppColors
+from src.core.constants import AppColors, AppFonts
 
 
 def hash_pin(pin: str, salt: str = None) -> tuple[str, str]:
@@ -42,7 +42,7 @@ class PinDialog(QDialog):
         self.setStyleSheet(f"""
             QDialog {{
                 background-color: {AppColors.BACKGROUND};
-                font-family: 'Segoe UI', sans-serif;
+                font-family: {AppFonts.FAMILY_STACK};
             }}
             QLabel {{
                 background: transparent;

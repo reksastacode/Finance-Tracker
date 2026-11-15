@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QAction
-from src.core.constants import AppColors
+from src.core.constants import AppColors, AppFonts
 from src.core.auth import auth_manager
 
 class LoginDialog(QDialog):
@@ -23,7 +23,7 @@ class LoginDialog(QDialog):
         self.setStyleSheet(f"""
             QDialog {{
                 background-color: {AppColors.BACKGROUND};
-                font-family: 'Segoe UI', sans-serif;
+                font-family: {AppFonts.FAMILY_STACK};
             }}
             QLabel {{
                 background: transparent;
