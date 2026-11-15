@@ -388,3 +388,22 @@ class ExportReportWorker(QThread):
 
         except Exception as e:
             self.error.emit(str(e))
+
+
+class AutoBackupWorker(QThread):
+    """
+    Background worker that checks and creates automatic backup if due,
+    without stalling or freezing the UI.
+    """
+    backup_completed = Signal(str)
+    error = Signal(str)
+
+    def run(self):
+        try:
+            from src.storage.backup import get_backup_manager
+
+            path = get_backup_manager().run_auto_backup_if_due()
+            if path:
+                self.backup_completed.emit(path.name)
+        except Exception as exc:
+            self.error.emit(str(exc))

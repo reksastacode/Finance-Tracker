@@ -20,8 +20,9 @@ from PySide6.QtGui import QFont
 from src.core.logger import get_logger, setup_logger
 from src.core.auth import auth_manager
 from src.database.db_manager import get_db
+from src.storage.config import get_config
 from src.views.main_window import MainWindow
-from src.views.components.login_dialog import LoginDialog
+from src.views.components.pin_dialog import PinDialog
 from src.views.components.error_dialog import GlobalErrorDialog
 
 logger = setup_logger()
@@ -67,17 +68,17 @@ def main():
     font.setStyleHint(QFont.SansSerif)
     app.setFont(font)
 
-    # Initialize Database & seed standard tables/users
+    # Initialize Database & active owner session
     get_db()
+    auth_manager.login("admin", "admin123")
 
-    # Authentication flow
-    if "--no-login" not in sys.argv:
-        login_dlg = LoginDialog()
-        if login_dlg.exec() != QDialog.Accepted:
-            # User canceled or closed login window
+    # Optional PIN Protection (configurable in Settings)
+    config = get_config().as_dict()
+    sec_cfg = config.get("security", {})
+    if sec_cfg.get("pin_enabled", False) and sec_cfg.get("pin_hash") and "--no-pin" not in sys.argv:
+        pin_dlg = PinDialog(sec_cfg["pin_hash"], sec_cfg.get("pin_salt", ""))
+        if pin_dlg.exec() != QDialog.Accepted:
             sys.exit(0)
-    else:
-        auth_manager.login("admin", "admin123")
 
     logger.info("Starting MainWindow shell...")
     window = MainWindow()

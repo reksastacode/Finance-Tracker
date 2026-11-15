@@ -22,6 +22,17 @@ QLabel {{
     border: none;
 }}
 
+/* ToolTip High Contrast */
+QToolTip {{
+    background-color: #1E293B;
+    color: #F8FAFC;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-family: 'Segoe UI', -apple-system, sans-serif;
+}}
+
 /* ScrollArea */
 QScrollArea {{
     background: transparent;
@@ -216,7 +227,7 @@ QTableWidget {{
 }}
 
 QTableWidget::item {{
-    padding: 12px 10px;
+    padding: 8px 10px;
     border-bottom: 1px solid #F0EDE6;
 }}
 

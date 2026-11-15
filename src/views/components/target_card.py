@@ -2,9 +2,23 @@ from PySide6.QtWidgets import (
     QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QProgressBar, QMenu
 )
 from PySide6.QtCore import Qt, Signal, QSize
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QPainter, QPixmap, QColor, QIcon
 from src.core.constants import AppColors
 from src.core.assets import AppIcons, get_svg_icon
+
+
+def _get_more_options_icon(color: str = "#4A5568") -> QIcon:
+    pix = QPixmap(16, 16)
+    pix.fill(Qt.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(QColor(color))
+    p.setPen(Qt.NoPen)
+    p.drawEllipse(6.5, 2.5, 3.0, 3.0)
+    p.drawEllipse(6.5, 6.5, 3.0, 3.0)
+    p.drawEllipse(6.5, 10.5, 3.0, 3.0)
+    p.end()
+    return QIcon(pix)
 
 class TargetCardWidget(QFrame):
     isi_target_clicked = Signal(str)      # target_id
@@ -123,7 +137,7 @@ class TargetCardWidget(QFrame):
 
         # Isi Target button
         isi_btn = QPushButton("  Isi Target")
-        isi_btn.setIcon(get_svg_icon(AppIcons.TARGET_ISI, 14, 14))
+        isi_btn.setIcon(get_svg_icon(AppIcons.TARGET_ISI, 14, 14, color="#FFFFFF"))
         isi_btn.setIconSize(QSize(14, 14))
         isi_btn.setCursor(Qt.PointingHandCursor)
         isi_btn.setStyleSheet(f"""
@@ -144,18 +158,18 @@ class TargetCardWidget(QFrame):
         isi_btn.clicked.connect(lambda: self.isi_target_clicked.emit(target_id))
         btm_layout.addWidget(isi_btn)
 
-        # Options button "..."
-        more_btn = QPushButton(". . .")
+        # Options button "⋮"
+        more_btn = QPushButton()
+        more_btn.setIcon(_get_more_options_icon("#4A5568"))
+        more_btn.setIconSize(QSize(16, 16))
         more_btn.setCursor(Qt.PointingHandCursor)
         more_btn.setFixedSize(28, 24)
+        more_btn.setToolTip("Pilihan Target")
         more_btn.setStyleSheet("""
             QPushButton {
                 background-color: #F0EDE6;
-                color: #718096;
-                font-size: 10px;
-                font-weight: bold;
                 border-radius: 6px;
-                border: none;
+                border: 1px solid #E2E8F0;
             }
             QPushButton:hover {
                 background-color: #E2E8F0;
@@ -185,10 +199,10 @@ class TargetCardWidget(QFrame):
                 background-color: #F7F5F0;
             }
         """)
-        edit_action = QAction(get_svg_icon(AppIcons.CAT_EDIT, 14, 14), "  Edit target", self)
+        edit_action = QAction(get_svg_icon(AppIcons.CAT_EDIT, 14, 14, color="#D97706"), "  Edit target", self)
         edit_action.triggered.connect(lambda: self.edit_target_clicked.emit(self.target_data.get("id", "")))
 
-        delete_action = QAction(get_svg_icon(AppIcons.CAT_DELETE, 14, 14), "  Hapus target", self)
+        delete_action = QAction(get_svg_icon(AppIcons.CAT_DELETE, 14, 14, color="#DC2626"), "  Hapus target", self)
         delete_action.triggered.connect(lambda: self.delete_target_clicked.emit(self.target_data.get("id", "")))
 
         menu.addAction(edit_action)

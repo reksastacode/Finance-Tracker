@@ -227,7 +227,7 @@ class HistoryView(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(6, QHeaderView.ResizeToContents)
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(40)
+        self.table.verticalHeader().setDefaultSectionSize(48)
         self.table.setShowGrid(False)
         self.table.setAlternatingRowColors(True)
         self.table.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
@@ -428,7 +428,7 @@ class HistoryView(QWidget):
 
         self.table.clearSpans()
         self.table.setRowCount(len(transactions))
-        del_icon = get_svg_icon(AppIcons.CAT_DELETE, 14, 14)
+        del_icon = get_svg_icon(AppIcons.CAT_DELETE, 14, 14, color="#DC2626")
 
         for row, tx in enumerate(transactions):
             # Tanggal
@@ -471,29 +471,29 @@ class HistoryView(QWidget):
             del_btn = QPushButton()
             del_btn.setIcon(del_icon)
             del_btn.setIconSize(QSize(14, 14))
-            del_btn.setFixedSize(26, 24)
+            del_btn.setFixedSize(28, 26)
             tx_id = tx["id"]
             if auth_manager.can_delete_transactions():
                 del_btn.setCursor(Qt.PointingHandCursor)
-                del_btn.setToolTip("Hapus Transaksi (Admin)")
+                del_btn.setToolTip("Hapus Transaksi")
                 del_btn.setStyleSheet("""
                     QPushButton {
-                        background-color: #FFCDD2;
-                        border-radius: 4px;
-                        border: none;
+                        background-color: #FEE2E2;
+                        border-radius: 6px;
+                        border: 1px solid #FECACA;
                     }
                     QPushButton:hover {
-                        background-color: #EF9A9A;
+                        background-color: #FCA5A5;
                     }
                 """)
                 del_btn.clicked.connect(lambda checked, tid=tx_id: self.vm.delete_transaction(tid))
             else:
                 del_btn.setEnabled(False)
-                del_btn.setToolTip("Akses terbatas: Hanya Admin yang dapat menghapus transaksi")
+                del_btn.setToolTip("Akses terbatas")
                 del_btn.setStyleSheet("""
                     QPushButton {
                         background-color: #F1F5F9;
-                        border-radius: 4px;
+                        border-radius: 6px;
                         border: none;
                     }
                 """)

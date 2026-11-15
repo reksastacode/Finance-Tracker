@@ -43,16 +43,27 @@ class BackupError(RuntimeError):
 
 
 class BackupManager:
-    def __init__(self, paths: StoragePaths | None = None, *, crypto=None):
+    def __init__(self, paths: StoragePaths | None = None, *, crypto=None, config=None):
         self.paths = paths or storage_paths
         self.paths.ensure()
         self.backups_dir = self.paths.backups_dir
         self._crypto = crypto
+        self._config_instance = config
 
     def _crypto_service(self):
         if self._crypto is not None:
             return self._crypto
         return get_crypto()
+
+    def _config(self):
+        if self._config_instance is not None:
+            return self._config_instance
+        try:
+            from src.storage.config import get_config
+
+            return get_config()
+        except Exception:
+            return None
 
     # ------------------------------------------------------------------
     # Create
@@ -136,9 +147,9 @@ class BackupManager:
     def _apply_retention(self):
         max_backups = 10
         try:
-            from src.storage.config import get_config
-
-            max_backups = int(get_config().get("backup.max_backups", 10))
+            cfg = self._config()
+            if cfg is not None:
+                max_backups = int(cfg.get("backup.max_backups", 10))
         except Exception:
             pass
         backups = self.list_backups()
@@ -147,6 +158,55 @@ class BackupManager:
                 Path(old["path"]).unlink()
             except OSError:
                 pass
+
+    def should_run_auto_backup(self, now: datetime | None = None) -> tuple[bool, str]:
+        """
+        Determines whether an automatic backup is due based on configured interval.
+        Returns (should_run, label).
+        """
+        cfg = self._config()
+        if cfg is None:
+            return False, ""
+
+        interval = cfg.get("backup.auto_interval", "daily")
+        if interval not in ("daily", "weekly"):
+            return False, ""
+
+        last_str = cfg.get("backup.last_auto_backup", "")
+        if not last_str:
+            return True, f"auto_{interval}"
+
+        try:
+            last_dt = datetime.fromisoformat(last_str)
+        except (ValueError, TypeError):
+            return True, f"auto_{interval}"
+
+        current_time = now or datetime.now()
+        diff = (current_time - last_dt).total_seconds()
+        if interval == "daily" and diff >= 86400:
+            return True, "auto_daily"
+        if interval == "weekly" and diff >= 86400 * 7:
+            return True, "auto_weekly"
+
+        return False, ""
+
+    def run_auto_backup_if_due(self, now: datetime | None = None) -> Path | None:
+        """
+        Executes automatic backup if interval threshold is exceeded.
+        Updates last_auto_backup timestamp in config upon success.
+        """
+        due, label = self.should_run_auto_backup(now=now)
+        if not due:
+            return None
+
+        path = self.create_backup(label)
+        cfg = self._config()
+        if cfg is not None:
+            current_time = now or datetime.now()
+            cfg.update({
+                "backup.last_auto_backup": current_time.isoformat(timespec="seconds")
+            })
+        return path
 
     def list_backups(self) -> list[dict]:
         result = []

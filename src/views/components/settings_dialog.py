@@ -6,11 +6,11 @@ chart period, cache, attachment limits, encryption, and encrypted backups.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import Qt, Signal, QUrl, QRegularExpression
+from PySide6.QtGui import QDesktopServices, QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel,
-    QMessageBox, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
+    QLineEdit, QMessageBox, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
     QSizePolicy,
 )
 
@@ -311,12 +311,11 @@ class SettingsDialog(QDialog):
 
     def _build_security_section(self):
         layout = self._section(
-            "KEAMANAN DATA",
-            "Catatan transaksi, catatan target, deskripsi kategori, nama lampiran, cache, dan backup "
-            "dienkripsi dengan kunci yang dilindungi Windows DPAPI.",
+            "KEAMANAN DATA & PIN",
+            "Enkripsi data lokal dengan DPAPI dan opsi kunci PIN aplikasi saat membuka.",
         )
         row = QHBoxLayout()
-        self.encryption_check = QCheckBox("Enkripsi data sensitif")
+        self.encryption_check = QCheckBox("Enkripsi data sensitif (DPAPI)")
         self.encryption_check.setStyleSheet("font-size: 11px; font-weight: 600; color: #2D3748;")
         self.encryption_check.toggled.connect(self._on_encryption_toggled)
         row.addWidget(self.encryption_check)
@@ -327,11 +326,56 @@ class SettingsDialog(QDialog):
         row.addWidget(self.key_backend_lbl)
         layout.addLayout(row)
 
+        pin_row = QHBoxLayout()
+        self.pin_enabled_check = QCheckBox("Kunci PIN Aplikasi (saat dibuka)")
+        self.pin_enabled_check.setStyleSheet("font-size: 11px; font-weight: 600; color: #2D3748;")
+        self.pin_enabled_check.toggled.connect(self._on_pin_toggled)
+        pin_row.addWidget(self.pin_enabled_check)
+        pin_row.addStretch()
+        layout.addLayout(pin_row)
+
+        self.pin_container = QWidget()
+        pin_box = QHBoxLayout(self.pin_container)
+        pin_box.setContentsMargins(20, 2, 0, 2)
+        pin_box.setSpacing(8)
+
+        pin_lbl = QLabel("PIN Baru (4-6 angka):")
+        pin_lbl.setStyleSheet("font-size: 10px; font-weight: 600; color: #4A5568;")
+        pin_box.addWidget(pin_lbl)
+
+        self.pin_edit = QLineEdit()
+        self.pin_edit.setEchoMode(QLineEdit.Password)
+        self.pin_edit.setMaxLength(6)
+        self.pin_edit.setFixedWidth(130)
+        self.pin_edit.setFixedHeight(30)
+        self.pin_edit.setPlaceholderText("••••")
+        self.pin_edit.setValidator(QRegularExpressionValidator(QRegularExpression(r"^\d{4,6}$"), self))
+        self.pin_edit.setStyleSheet(f"""
+            QLineEdit {{
+                background-color: #FFFFFF;
+                border: 1px solid {AppColors.BORDER_LIGHT};
+                border-radius: 6px;
+                padding: 4px 8px;
+                font-size: 13px;
+                letter-spacing: 2px;
+                color: {AppColors.TEXT_PRIMARY};
+            }}
+            QLineEdit:focus {{
+                border-color: {AppColors.PRIMARY_BUTTON};
+            }}
+        """)
+        pin_box.addWidget(self.pin_edit)
+        pin_box.addStretch()
+        layout.addWidget(self.pin_container)
+
+    def _on_pin_toggled(self, checked: bool):
+        self.pin_container.setVisible(checked)
+
     def _build_backup_section(self):
         layout = self._section(
             "BACKUP & PEMULIHAN",
             "Backup berisi database, lampiran, dan konfigurasi dalam satu file .kmbak terenkripsi. "
-            "Backup otomatis dibuat sebelum restorasi.",
+            "Backup otomatis dibuat secara terjadwal dan sebelum restorasi.",
         )
         row = QHBoxLayout()
         self.backup_combo = QComboBox()
@@ -356,6 +400,38 @@ class SettingsDialog(QDialog):
         self.backup_stats_lbl.setWordWrap(True)
         self.backup_stats_lbl.setStyleSheet(f"font-size: 10px; color: {AppColors.TEXT_SECONDARY};")
         layout.addWidget(self.backup_stats_lbl)
+
+        auto_row = QHBoxLayout()
+        auto_row.setSpacing(10)
+
+        sched_lbl = QLabel("Jadwal Otomatis:")
+        sched_lbl.setStyleSheet("font-size: 10px; font-weight: 600; color: #4A5568;")
+        auto_row.addWidget(sched_lbl)
+
+        self.auto_backup_combo = QComboBox()
+        self.auto_backup_combo.addItem("Nonaktif", "off")
+        self.auto_backup_combo.addItem("Setiap Hari (Harian)", "daily")
+        self.auto_backup_combo.addItem("Setiap Minggu (Mingguan)", "weekly")
+        self.auto_backup_combo.setFixedHeight(30)
+        auto_row.addWidget(self.auto_backup_combo)
+
+        retention_lbl = QLabel("Maksimal simpan:")
+        retention_lbl.setStyleSheet("font-size: 10px; font-weight: 600; color: #4A5568;")
+        auto_row.addSpacing(6)
+        auto_row.addWidget(retention_lbl)
+
+        self.max_backups_spin = QSpinBox()
+        self.max_backups_spin.setRange(3, 50)
+        self.max_backups_spin.setSuffix(" file")
+        self.max_backups_spin.setFixedWidth(85)
+        self.max_backups_spin.setFixedHeight(30)
+        auto_row.addWidget(self.max_backups_spin)
+        auto_row.addStretch()
+        layout.addLayout(auto_row)
+
+        self.auto_backup_last_lbl = QLabel("")
+        self.auto_backup_last_lbl.setStyleSheet(f"font-size: 10px; color: {AppColors.TEXT_SECONDARY};")
+        layout.addWidget(self.auto_backup_last_lbl)
 
     # ------------------------------------------------------------------
     # Lazy services
@@ -433,6 +509,25 @@ class SettingsDialog(QDialog):
             self.encryption_check.setChecked(bool(self._database().encryption_enabled))
         finally:
             self.encryption_check.blockSignals(False)
+
+        sec_cfg = config.get("security", {})
+        pin_enabled = bool(sec_cfg.get("pin_enabled", False))
+        self.pin_enabled_check.setChecked(pin_enabled)
+        self.pin_container.setVisible(pin_enabled)
+        if pin_enabled and sec_cfg.get("pin_hash"):
+            self.pin_edit.setPlaceholderText("Aktif (isi jika ubah)")
+
+        backup_cfg = config.get("backup", {})
+        interval = backup_cfg.get("auto_interval", "daily")
+        idx = self.auto_backup_combo.findData(interval)
+        self.auto_backup_combo.setCurrentIndex(idx if idx >= 0 else 1)
+        self.max_backups_spin.setValue(int(backup_cfg.get("max_backups", 10)))
+
+        last_backup_str = backup_cfg.get("last_auto_backup", "")
+        if last_backup_str:
+            self.auto_backup_last_lbl.setText(f"Terakhir backup otomatis: {last_backup_str.replace('T', ' ')}")
+        else:
+            self.auto_backup_last_lbl.setText("Terakhir backup otomatis: Belum pernah")
 
         self._refresh_stats()
 
@@ -553,12 +648,41 @@ class SettingsDialog(QDialog):
         cache_ttl = int(self.cache_ttl_spin.value())
         max_attachment_mb = int(self.attachment_mb_spin.value())
 
+        pin_enabled = self.pin_enabled_check.isChecked()
+        sec_cfg = self._config_manager().get("security", {})
+        new_pin = self.pin_edit.text().strip()
+
+        if pin_enabled:
+            if new_pin:
+                if len(new_pin) < 4 or not new_pin.isdigit():
+                    QMessageBox.warning(self, "PIN Tidak Valid", "PIN harus berupa 4-6 digit angka.")
+                    return
+                from src.views.components.pin_dialog import hash_pin
+                p_hash, p_salt = hash_pin(new_pin)
+                self._config_manager().update({
+                    "security.pin_enabled": True,
+                    "security.pin_hash": p_hash,
+                    "security.pin_salt": p_salt,
+                })
+            else:
+                if not sec_cfg.get("pin_hash"):
+                    QMessageBox.warning(self, "PIN Dibutuhkan", "Silakan masukkan 4-6 digit angka untuk PIN baru.")
+                    return
+                self._config_manager().update({"security.pin_enabled": True})
+        else:
+            self._config_manager().update({"security.pin_enabled": False})
+
+        auto_interval = self.auto_backup_combo.currentData() or "daily"
+        max_backups = int(self.max_backups_spin.value())
+
         self._config_manager().update({
             "ui.page_size": page_size,
             "ui.chart_period": chart_period,
             "cache.enabled": cache_enabled,
             "cache.ttl_seconds": cache_ttl,
             "storage.max_attachment_mb": max_attachment_mb,
+            "backup.auto_interval": auto_interval,
+            "backup.max_backups": max_backups,
         })
 
         # Update live singletons without requiring a restart.

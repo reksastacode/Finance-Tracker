@@ -39,9 +39,16 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "backup": {
         "auto_before_migration": True,
         "max_backups": 10,
+        "auto_interval": "daily",
+        "last_auto_backup": "",
     },
     "encryption": {
         "enabled": True,
+    },
+    "security": {
+        "pin_enabled": False,
+        "pin_hash": "",
+        "pin_salt": "",
     },
 }
 
@@ -117,6 +124,8 @@ class ConfigManager:
             backup["max_backups"] = max(1, min(int(backup.get("max_backups", 10)), 100))
         except (TypeError, ValueError):
             backup["max_backups"] = 10
+        if backup.get("auto_interval") not in ("off", "daily", "weekly"):
+            backup["auto_interval"] = "daily"
 
         storage = self._data.setdefault("storage", {})
         try:

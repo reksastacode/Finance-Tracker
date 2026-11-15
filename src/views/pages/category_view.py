@@ -232,37 +232,37 @@ class CategoryCard(QFrame):
 
         if auth_manager.can_manage_categories():
             edit_btn = QPushButton()
-            edit_btn.setIcon(get_svg_icon(AppIcons.CAT_EDIT, 14, 14))
+            edit_btn.setIcon(get_svg_icon(AppIcons.CAT_EDIT, 14, 14, color="#D97706"))
             edit_btn.setIconSize(QSize(14, 14))
             edit_btn.setFixedSize(28, 26)
             edit_btn.setCursor(Qt.PointingHandCursor)
             edit_btn.setToolTip("Edit Kategori")
             edit_btn.setStyleSheet("""
                 QPushButton {
-                    background-color: #FFF8E1;
+                    background-color: #FEF3C7;
                     border-radius: 6px;
-                    border: 1px solid #FFE082;
+                    border: 1px solid #FDE68A;
                 }
                 QPushButton:hover {
-                    background-color: #FFE082;
+                    background-color: #FCD34D;
                 }
             """)
             edit_btn.clicked.connect(lambda: self.edit_clicked.emit(self.cat_data))
 
             del_btn = QPushButton()
-            del_btn.setIcon(get_svg_icon(AppIcons.CAT_DELETE, 14, 14))
+            del_btn.setIcon(get_svg_icon(AppIcons.CAT_DELETE, 14, 14, color="#DC2626"))
             del_btn.setIconSize(QSize(14, 14))
             del_btn.setFixedSize(28, 26)
             del_btn.setCursor(Qt.PointingHandCursor)
             del_btn.setToolTip("Hapus Kategori")
             del_btn.setStyleSheet("""
                 QPushButton {
-                    background-color: #FFEBEE;
+                    background-color: #FEE2E2;
                     border-radius: 6px;
-                    border: 1px solid #FFCDD2;
+                    border: 1px solid #FECACA;
                 }
                 QPushButton:hover {
-                    background-color: #FFCDD2;
+                    background-color: #FCA5A5;
                 }
             """)
             del_btn.clicked.connect(lambda: self.delete_clicked.emit(self.cat_data.get("id", "")))

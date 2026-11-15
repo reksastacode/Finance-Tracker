@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QStackedWidget, QDialog,
     QGraphicsOpacityEffect
 )
-from PySide6.QtCore import Slot, QByteArray, QPropertyAnimation, QEasingCurve
+from PySide6.QtCore import Slot, QByteArray, QPropertyAnimation, QEasingCurve, QTimer
 
 from src.core.constants import AppColors
 from src.core.auth import auth_manager
@@ -47,6 +47,14 @@ class MainWindow(QMainWindow):
         self._bind_events()
         self.setStyleSheet(MAIN_STYLESHEET)
         self._restore_state()
+
+        # Automatic Backup trigger (startup check + hourly periodic check)
+        self._auto_backup_worker = None
+        QTimer.singleShot(2500, self._check_auto_backup)
+        self._backup_timer = QTimer(self)
+        self._backup_timer.setInterval(3600_000)
+        self._backup_timer.timeout.connect(self._check_auto_backup)
+        self._backup_timer.start()
 
     def _init_viewmodels(self):
         self.dashboard_vm = DashboardViewModel(self)
@@ -90,7 +98,6 @@ class MainWindow(QMainWindow):
         # Sidebar click -> switch stacked page with smooth transition
         self.sidebar.page_changed.connect(self._switch_page_animated)
         self.sidebar.settings_requested.connect(self.open_settings_dialog)
-        self.sidebar.logout_requested.connect(self.prompt_login_dialog)
 
         # Global navigation request -> update sidebar and switch page
         event_bus.navigation_requested.connect(self.navigate_to_page)
@@ -180,6 +187,21 @@ class MainWindow(QMainWindow):
         else:
             # If closed without logging in, default back to admin
             auth_manager.login("admin", "admin123")
+
+    @Slot()
+    def _check_auto_backup(self):
+        from src.core.workers import AutoBackupWorker
+
+        if self._auto_backup_worker and self._auto_backup_worker.isRunning():
+            return
+
+        self._auto_backup_worker = AutoBackupWorker(self)
+        self._auto_backup_worker.backup_completed.connect(self._on_auto_backup_completed)
+        self._auto_backup_worker.start()
+
+    @Slot(str)
+    def _on_auto_backup_completed(self, filename: str):
+        self.show_toast_notification(f"Backup otomatis selesai ({filename})", "info")
 
     @Slot(int)
     def navigate_to_page(self, page_index: int):

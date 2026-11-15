@@ -63,7 +63,6 @@ class SidebarButton(QPushButton):
 class SidebarWidget(QWidget):
     page_changed = Signal(int)
     settings_requested = Signal()
-    logout_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -167,28 +166,6 @@ class SidebarWidget(QWidget):
         """)
         self.settings_btn.clicked.connect(self.settings_requested.emit)
         layout.addWidget(self.settings_btn)
-
-        # 4. Switch Account / Logout
-        self.logout_btn = QPushButton("   Ganti Akun")
-        self.logout_btn.setCursor(Qt.PointingHandCursor)
-        self.logout_btn.setFixedHeight(48)
-        self.logout_btn.setStyleSheet("""
-            QPushButton {
-                background-color: transparent;
-                color: #FFFFFF;
-                border: none;
-                border-radius: 12px;
-                text-align: left;
-                padding-left: 18px;
-                font-size: 14px;
-                font-weight: 700;
-            }
-            QPushButton:hover {
-                background-color: rgba(255, 255, 255, 0.18);
-            }
-        """)
-        self.logout_btn.clicked.connect(self.logout_requested.emit)
-        layout.addWidget(self.logout_btn)
 
         # Initial selection
         self.select_page(0)
