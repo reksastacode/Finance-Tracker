@@ -15,6 +15,7 @@ from typing import List, Optional, Tuple, Dict, Any
 from datetime import datetime
 
 from src.core.constants import TransactionType, TargetPriority, UserRole
+from src.core.logger import get_logger
 from src.database.models import (
     AttachmentModel,
     CategoryModel,
@@ -31,6 +32,7 @@ from src.storage.paths import StoragePaths
 _STORAGE_PATHS = StoragePaths()
 DEFAULT_DATA_DIR = str(_STORAGE_PATHS.base_dir)
 DEFAULT_DB_PATH = str(_STORAGE_PATHS.db_path)
+logger = get_logger("db_manager")
 
 
 class DatabaseManager:
@@ -289,7 +291,8 @@ class DatabaseManager:
             from src.storage.config import get_config
 
             return bool(get_config().get("encryption.enabled", True))
-        except Exception:
+        except (ImportError, OSError, KeyError, ValueError, TypeError) as exc:
+            logger.warning(f"Failed to read encryption config; defaulting to enabled: {exc}")
             return True
 
     def _crypt(self, value: str | None) -> str:
@@ -363,10 +366,10 @@ class DatabaseManager:
 
             paths = StoragePaths(os.path.dirname(os.path.abspath(self.db_path)))
             BackupManager(paths).create_backup("pre_encryption")
-        except Exception:
+        except (ImportError, OSError, sqlite3.Error, CryptoError, RuntimeError) as exc:
             # Migration must still proceed if a backup cannot be created; the
             # caller can retry after resolving disk permission issues.
-            pass
+            logger.warning(f"Pre-migration backup skipped: {exc}")
 
     def set_encryption_enabled(self, enabled: bool) -> bool:
         """Encrypts or decrypts every sensitive field and persists the toggle."""
@@ -403,14 +406,14 @@ class DatabaseManager:
                 from src.storage.config import get_config
 
                 get_config().set("encryption.enabled", enabled)
-            except Exception:
-                pass
+            except (ImportError, OSError, ValueError, TypeError) as exc:
+                logger.warning(f"Failed to persist encryption toggle in config: {exc}")
             try:
                 from src.storage.cache import get_cache
 
                 get_cache().clear()
-            except Exception:
-                pass
+            except (ImportError, OSError, ValueError, RuntimeError) as exc:
+                logger.warning(f"Failed to clear cache after encryption toggle: {exc}")
             return True
         except (sqlite3.Error, CryptoError):
             conn.rollback()
@@ -772,18 +775,26 @@ class DatabaseManager:
         2. Inserts allocation record with created_at
         3. Inserts transaction of type TARGET with created_at
         """
+        success, _, _ = self.deposit_to_target_with_records(target_id, amount, notes, date_str)
+        return success
+
+    def deposit_to_target_with_records(
+        self, target_id: str, amount: int, notes: str = "", date_str: str = ""
+    ) -> Tuple[bool, Optional[TargetAllocationModel], Optional[TransactionModel]]:
+        """Transactional deposit into target returning the created allocation and transaction."""
         conn = self.get_connection()
         cursor = conn.cursor()
         cursor.execute("SELECT name, collected_amount FROM targets WHERE id = ?;", (target_id,))
         row = cursor.fetchone()
         if not row:
             cursor.close()
-            return False
+            return False, None, None
 
         target_name = row["name"]
         new_collected = row["collected_amount"] + amount
         tx_date = date_str or datetime.now().strftime("%d/%m/%Y")
         now_ts = _current_timestamp_str()
+        clean_notes = notes or f"Tabungan ke {target_name}"
 
         cursor.execute("UPDATE targets SET collected_amount = ?, updated_at = ? WHERE id = ?;", (new_collected, now_ts, target_id))
 
@@ -791,19 +802,21 @@ class DatabaseManager:
         alloc_id = str(uuid.uuid4())[:8]
         cursor.execute(
             "INSERT INTO target_allocations (id, target_id, target_name, amount, date, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?);",
-            (alloc_id, target_id, target_name, amount, tx_date, notes or f"Tabungan ke {target_name}", now_ts)
+            (alloc_id, target_id, target_name, amount, tx_date, clean_notes, now_ts)
         )
+        new_alloc = TargetAllocationModel(alloc_id, target_id, target_name, amount, tx_date, clean_notes, created_at=now_ts)
 
         # Insert Transaction
         tx_id = f"tx_alloc_{str(uuid.uuid4())[:6]}"
         cursor.execute(
             "INSERT INTO transactions (id, type, category, amount, date, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
-            (tx_id, TransactionType.TARGET, target_name, amount, tx_date, self._crypt(notes or f"Tabungan ke {target_name}"), now_ts, now_ts)
+            (tx_id, TransactionType.TARGET, target_name, amount, tx_date, self._crypt(clean_notes), now_ts, now_ts)
         )
+        new_tx = TransactionModel(tx_id, TransactionType.TARGET, target_name, amount, tx_date, clean_notes, created_at=now_ts, updated_at=now_ts)
 
         conn.commit()
         cursor.close()
-        return True
+        return True, new_alloc, new_tx
 
     def get_all_target_allocations(self) -> List[TargetAllocationModel]:
         """READ: Retrieves all target allocations sorted by newest created_at."""
@@ -833,6 +846,48 @@ class DatabaseManager:
             FROM transactions
             ORDER BY rowid DESC;
         """)
+        rows = cursor.fetchall()
+        cursor.close()
+        return [
+            TransactionModel(
+                r["id"], r["type"], r["category"], r["amount"], r["date"], self._decrypt(r["notes"]),
+                created_at=r["created_at"] or _current_timestamp_str(),
+                updated_at=r["updated_at"] or _current_timestamp_str()
+            )
+            for r in rows
+        ]
+
+    def get_recent_transactions(self, limit: int = 6) -> List[TransactionModel]:
+        """READ: Retrieves the most recent N transactions without loading the full table."""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, type, category, amount, date, notes, created_at, updated_at
+            FROM transactions
+            ORDER BY rowid DESC
+            LIMIT ?;
+        """, (max(1, int(limit)),))
+        rows = cursor.fetchall()
+        cursor.close()
+        return [
+            TransactionModel(
+                r["id"], r["type"], r["category"], r["amount"], r["date"], self._decrypt(r["notes"]),
+                created_at=r["created_at"] or _current_timestamp_str(),
+                updated_at=r["updated_at"] or _current_timestamp_str()
+            )
+            for r in rows
+        ]
+
+    def get_transactions_by_date_pattern(self, pattern: str) -> List[TransactionModel]:
+        """READ: Retrieves transactions matching a SQL LIKE date pattern (e.g. '%/10/2026')."""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, type, category, amount, date, notes, created_at, updated_at
+            FROM transactions
+            WHERE date LIKE ?
+            ORDER BY rowid DESC;
+        """, (pattern,))
         rows = cursor.fetchall()
         cursor.close()
         return [
@@ -1097,8 +1152,8 @@ class DatabaseManager:
             try:
                 self._thread_local.conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
                 self._thread_local.conn.close()
-            except Exception:
-                pass
+            except sqlite3.Error as exc:
+                logger.warning(f"Failed to checkpoint/close SQLite connection: {exc}")
             self._thread_local.conn = None
 
     def get_db_stats(self) -> Dict[str, Any]:

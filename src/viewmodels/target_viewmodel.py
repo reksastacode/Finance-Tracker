@@ -7,6 +7,7 @@ from PySide6.QtCore import Signal, Slot
 from src.viewmodels.base_viewmodel import BaseViewModel
 from src.core.mock_data import mock_store, TargetPriority
 from src.core.utils import format_rupiah, parse_rupiah
+from src.core.validators import sanitize_text, validate_text_field
 
 class TargetViewModel(BaseViewModel):
     # Signals
@@ -110,9 +111,10 @@ class TargetViewModel(BaseViewModel):
     @Slot(str, str, str, str, str, str)
     def add_target(self, name: str, amount_str: str, deadline: str, start_date: str, priority: str, notes: str):
         """Slot for creating a new financial target."""
-        if not name.strip():
+        is_valid_name, clean_name, name_err = validate_text_field(name, "Nama Target", min_length=1, max_length=100)
+        if not is_valid_name:
             self.target_operation_completed.emit(False, "Nama target tidak boleh kosong!")
-            self.notify_toast("Nama target tidak boleh kosong!", "warning")
+            self.notify_toast(name_err if clean_name else "Nama target tidak boleh kosong!", "warning")
             return
 
         amount = parse_rupiah(amount_str)
@@ -121,13 +123,14 @@ class TargetViewModel(BaseViewModel):
             self.notify_toast("Nominal target harus lebih dari 0!", "warning")
             return
 
+        clean_notes = sanitize_text(notes)
         mock_store.add_target(
-            name=name.strip(),
+            name=clean_name,
             target_amount=amount,
             deadline_date=deadline or "31 Des 2027",
             start_date=start_date or "01 Jan 2026",
             priority=priority or TargetPriority.SEDANG,
-            notes=notes.strip()
+            notes=clean_notes
         )
         self.notify_data_changed()
         self.notify_toast("Target keuangan berhasil dibuat!", "success")
@@ -136,9 +139,10 @@ class TargetViewModel(BaseViewModel):
     @Slot(str, str, str, str, str, str, str)
     def update_target(self, target_id: str, name: str, amount_str: str, deadline: str, start_date: str, priority: str, notes: str):
         """Slot for updating an existing target."""
-        if not name.strip():
+        is_valid_name, clean_name, name_err = validate_text_field(name, "Nama Target", min_length=1, max_length=100)
+        if not is_valid_name:
             self.target_operation_completed.emit(False, "Nama target tidak boleh kosong!")
-            self.notify_toast("Nama target tidak boleh kosong!", "warning")
+            self.notify_toast(name_err if clean_name else "Nama target tidak boleh kosong!", "warning")
             return
 
         amount = parse_rupiah(amount_str)
@@ -147,14 +151,15 @@ class TargetViewModel(BaseViewModel):
             self.notify_toast("Nominal target harus lebih dari 0!", "warning")
             return
 
+        clean_notes = sanitize_text(notes)
         success = mock_store.update_target(
             target_id=target_id,
-            name=name.strip(),
+            name=clean_name,
             target_amount=amount,
             deadline_date=deadline,
             start_date=start_date,
             priority=priority,
-            notes=notes.strip()
+            notes=clean_notes
         )
         if success:
             self.notify_data_changed()
@@ -191,7 +196,8 @@ class TargetViewModel(BaseViewModel):
             self.notify_toast("Saldo tidak mencukupi!", "error")
             return
 
-        success = mock_store.deposit_to_target(target_id, amount, notes)
+        clean_notes = sanitize_text(notes)
+        success = mock_store.deposit_to_target(target_id, amount, clean_notes)
         if success:
             self.notify_data_changed()
             self.notify_toast("Dana berhasil ditambahkan ke target!", "success")

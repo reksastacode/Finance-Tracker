@@ -73,7 +73,7 @@ class SessionManager(QObject):
         Returns (success: bool, message: str, user: Optional[UserModel]).
         """
         u = (username or "").strip()
-        p = (password or "").strip()
+        p = password or ""
         if not u or not p:
             return False, "Username dan password tidak boleh kosong.", None
 

@@ -15,6 +15,7 @@ from src.core.validators import validate_text_field
 from src.viewmodels.category_viewmodel import CategoryViewModel
 from src.views.components.header import HeaderWidget
 from src.views.components.elided_label import ElidedLabel
+from src.views.components.delete_dialog import DeleteConfirmationDialog
 
 class CategoryDialog(QDialog):
     """Modal dialog for creating or updating a category with input validation."""
@@ -415,7 +416,7 @@ class CategoryView(QWidget):
             col = idx % cols
             card = CategoryCard(cat)
             card.edit_clicked.connect(self._on_edit_category_clicked)
-            card.delete_clicked.connect(self.vm.delete_category)
+            card.delete_clicked.connect(lambda _cid, c=cat: self._on_delete_category_clicked(c))
             self.grid_layout.addWidget(card, row, col)
 
     def _on_add_category_clicked(self):
@@ -437,3 +438,15 @@ class CategoryView(QWidget):
             name = dlg.name_input.text()
             desc = dlg.desc_input.text()
             self.vm.update_category(cat_data["id"], name, desc)
+
+    def _on_delete_category_clicked(self, cat_data: dict):
+        if not auth_manager.can_manage_categories():
+            self.vm.notify_toast("Akses dibatasi: Hanya Admin yang dapat menghapus kategori.", "warning")
+            return
+        if DeleteConfirmationDialog.confirm(
+            self,
+            "Kategori",
+            cat_data.get("name", "Kategori"),
+            cat_data.get("type", ""),
+        ):
+            self.vm.delete_category(cat_data.get("id", ""))

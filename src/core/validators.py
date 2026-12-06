@@ -3,11 +3,13 @@ Input Validation and Sanitization Module.
 Provides centralized validation rules for amounts, dates, text inputs, and business rules.
 """
 import re
+import unicodedata
 from datetime import datetime
 from typing import Tuple, Optional, List
 
-# Regex to strip unwanted control characters while preserving alphanumeric and punctuation
-DANGEROUS_CHARS_REGEX = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]")
+# Preserved whitespace controls; other Unicode Cc/Cf chars (zero-width, bidi, C0/C1) are stripped
+_ALLOWED_CONTROLS = ("\t", "\n", "\r")
+_AMOUNT_PATTERN = re.compile(r"^(?:Rp\s*)?[\d\.,\s]+$", re.IGNORECASE)
 
 class ValidationError(Exception):
     """Custom exception raised when an input fails business or security validation."""
@@ -15,10 +17,13 @@ class ValidationError(Exception):
 
 
 def sanitize_text(text: Optional[str]) -> str:
-    """Removes leading/trailing whitespaces and strips non-printable control characters."""
+    """Removes leading/trailing whitespaces and strips control and invisible format characters."""
     if not text:
         return ""
-    cleaned = DANGEROUS_CHARS_REGEX.sub("", str(text))
+    cleaned = "".join(
+        ch for ch in str(text)
+        if ch in _ALLOWED_CONTROLS or unicodedata.category(ch) not in ("Cc", "Cf")
+    )
     return cleaned.strip()
 
 
@@ -35,15 +40,24 @@ def validate_amount(
     if raw_amount is None:
         return False, 0, f"{field_name} tidak boleh kosong."
 
+    if isinstance(raw_amount, bool):
+        return False, 0, f"{field_name} harus berupa angka valid."
+
     if isinstance(raw_amount, (int, float)):
         amount = int(raw_amount)
     else:
-        # Strip currency symbols like 'Rp', '.', ',', and spaces
-        cleaned = re.sub(r"[^\d]", "", str(raw_amount))
-        if not cleaned:
+        raw_str = sanitize_text(str(raw_amount))
+        if not raw_str:
+            return False, 0, f"{field_name} harus berupa angka valid."
+        if raw_str.startswith("-") or re.match(r"^Rp\s*-", raw_str, re.IGNORECASE):
+            return False, 0, f"{field_name} tidak boleh bernilai negatif."
+        if not _AMOUNT_PATTERN.match(raw_str):
+            return False, 0, f"{field_name} harus berupa angka valid."
+        digits = re.sub(r"[^\d]", "", raw_str)
+        if not digits:
             return False, 0, f"{field_name} harus berupa angka valid."
         try:
-            amount = int(cleaned)
+            amount = int(digits)
         except ValueError:
             return False, 0, f"{field_name} tidak dapat dikonversi ke angka."
 
@@ -120,7 +134,9 @@ def validate_target_allocation(
         return False, f"Saldo tidak mencukupi (Saldo tersedia: Rp {current_balance:,})."
 
     remaining_deficit = target_amount - collected_amount
-    if remaining_deficit > 0 and amount > remaining_deficit:
+    if remaining_deficit <= 0:
+        return False, "Target sudah terpenuhi, tidak dapat menambah alokasi lagi."
+    if amount > remaining_deficit:
         return False, f"Nominal melebihi sisa target (Sisa target: Rp {remaining_deficit:,})."
 
     return True, ""

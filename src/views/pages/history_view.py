@@ -13,10 +13,14 @@ from PySide6.QtGui import QDesktopServices
 from src.core.constants import AppColors, TransactionType
 from src.core.assets import AppIcons, get_svg_icon, create_svg_label
 from src.core.auth import auth_manager
+from src.core.logger import get_logger
 from src.viewmodels.history_viewmodel import HistoryViewModel
+
+logger = get_logger("history_view")
 from src.views.components.header import HeaderWidget
 from src.views.components.summary_card import SummaryCardWidget
 from src.views.components.elided_label import ElidedLabel
+from src.views.components.delete_dialog import DeleteConfirmationDialog
 
 
 class HistoryView(QWidget):
@@ -336,7 +340,8 @@ class HistoryView(QWidget):
             from src.storage.paths import storage_paths
 
             default_path = str(storage_paths.exports_dir / "riwayat_transaksi.csv")
-        except Exception:
+        except (ImportError, OSError, AttributeError) as exc:
+            logger.warning(f"Failed to resolve default export directory: {exc}")
             default_path = "riwayat_transaksi.csv"
 
         path, _ = QFileDialog.getSaveFileName(
@@ -487,7 +492,7 @@ class HistoryView(QWidget):
                         background-color: #FCA5A5;
                     }
                 """)
-                del_btn.clicked.connect(lambda checked, tid=tx_id: self.vm.delete_transaction(tid))
+                del_btn.clicked.connect(lambda checked, row_tx=tx: self._on_delete_transaction_clicked(row_tx))
             else:
                 del_btn.setEnabled(False)
                 del_btn.setToolTip("Akses terbatas")
@@ -530,3 +535,12 @@ class HistoryView(QWidget):
 
             cw_l.addWidget(del_btn)
             self.table.setCellWidget(row, 6, cell_widget)
+
+    def _on_delete_transaction_clicked(self, tx: dict):
+        if not auth_manager.can_delete_transactions():
+            self.vm.notify_toast("Akses ditolak: Hanya Admin yang dapat menghapus transaksi!", "warning")
+            return
+        label = tx.get("notes") or tx.get("category") or tx.get("id", "")
+        detail = f"{tx.get('date', '')} • {tx.get('category', '')} • {tx.get('nominal_formatted', '')}"
+        if DeleteConfirmationDialog.confirm(self, "Transaksi", label, detail):
+            self.vm.delete_transaction(tx["id"])

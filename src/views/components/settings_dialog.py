@@ -16,6 +16,9 @@ from PySide6.QtWidgets import (
 
 from src.core.constants import AppColors
 from src.core.event_bus import event_bus
+from src.core.logger import get_logger
+
+logger = get_logger("settings_dialog")
 
 
 class SettingsDialog(QDialog):
@@ -490,7 +493,8 @@ class SettingsDialog(QDialog):
             self.key_backend_lbl.setText(
                 "Kunci: Windows DPAPI" if backend == "dpapi" else "Kunci: file lokal"
             )
-        except Exception:
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            logger.warning(f"Failed to inspect key backend in SettingsDialog: {exc}")
             self.key_backend_lbl.setText("Kunci: tidak tersedia")
 
     def _load_values(self):
@@ -633,8 +637,8 @@ class SettingsDialog(QDialog):
             from src.storage.cache import get_cache
 
             get_cache().clear()
-        except Exception:
-            pass
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            logger.warning(f"Failed to clear cache after backup restore: {exc}")
         self._refresh_stats()
         event_bus.data_changed.emit()
         event_bus.toast_requested.emit(
@@ -692,14 +696,14 @@ class SettingsDialog(QDialog):
             cache = get_cache()
             cache.ttl_seconds = cache_ttl if cache_enabled else 0
             cache.clear()
-        except Exception:
-            pass
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            logger.warning(f"Failed to update live cache settings: {exc}")
         try:
             from src.storage.attachments import get_attachment_service
 
             get_attachment_service().max_size_bytes = max_attachment_mb * 1024 * 1024
-        except Exception:
-            pass
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            logger.warning(f"Failed to update live attachment size limit: {exc}")
 
         preferences = {
             "page_size": page_size,

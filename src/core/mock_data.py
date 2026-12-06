@@ -4,10 +4,12 @@ Backed by local SQLite database (src/database/db_manager.py) to ensure
 100% data persistence across application restarts, while preserving full
 backward compatibility for existing ViewModels, Views, and unit tests.
 """
-from typing import List
+from collections import deque
+from typing import List, Tuple
 from datetime import datetime
 
 from src.core.constants import TransactionType, TargetPriority
+from src.core.logger import get_logger
 from src.database.models import (
     CategoryModel,
     TargetModel,
@@ -15,6 +17,8 @@ from src.database.models import (
     TargetAllocationModel
 )
 from src.database.db_manager import DatabaseManager, get_db
+
+logger = get_logger("mock_data")
 
 
 class InMemoryDataStore:
@@ -34,6 +38,10 @@ class InMemoryDataStore:
         """Initializes database connection and synchronizes caches."""
         self.db = DatabaseManager.instance()
         self._attachments = {}
+        self._transactions: deque[TransactionModel] = deque()
+        self._transactions_loaded: bool = False
+        self._transactions_version: int = 0
+        self.last_reset_error: str = ""
         self._load_base_balance()
         self.reload()
 
@@ -47,19 +55,27 @@ class InMemoryDataStore:
         self.base_balance = int(row["value"]) if row else 0
 
     def reload(self):
-        """Reloads all datasets directly from SQLite database into memory cache."""
+        """Reloads lightweight datasets from SQLite and marks full transactions for lazy reload."""
         self._categories: List[CategoryModel] = self.db.get_all_categories()
         self._targets: List[TargetModel] = self.db.get_all_targets()
-        self._transactions: List[TransactionModel] = self.db.get_all_transactions()
+        self._transactions = deque()
+        self._transactions_loaded = False
+        self._transactions_version += 1
         self._target_allocations: List[TargetAllocationModel] = self.db.get_all_target_allocations()
         self._attachments = self.db.get_attachments_map()
+
+    def _ensure_transactions(self) -> deque[TransactionModel]:
+        if not self._transactions_loaded:
+            self._transactions = deque(self.db.get_all_transactions())
+            self._transactions_loaded = True
+        return self._transactions
 
     def reload_from_database(self):
         """Alias for reload()."""
         self.reload()
 
     # =========================================================================
-    # PROPERTIES (Direct access as lists for UI, ViewModels, and Workers)
+    # PROPERTIES (Direct access as lists/tuples for UI, ViewModels, and Workers)
     # =========================================================================
 
     @property
@@ -79,22 +95,40 @@ class InMemoryDataStore:
         self._targets = list(value)
 
     @property
-    def transactions(self) -> List[TransactionModel]:
-        return self._transactions
+    def transactions(self) -> Tuple[TransactionModel, ...]:
+        return tuple(self._ensure_transactions())
 
     @transactions.setter
     def transactions(self, value: List[TransactionModel]):
-        self._transactions = list(value)
+        self._transactions = deque(value)
+        self._transactions_loaded = True
+        self._transactions_version += 1
         # Update SQLite if batch replaced.  Old attachment files would become
         # orphans because their transaction rows are cascaded away.
-        self.db.bulk_replace_transactions(self._transactions)
+        self.db.bulk_replace_transactions(list(self._transactions))
         self._attachments = {}
         try:
             from src.storage.attachments import get_attachment_service
 
             get_attachment_service().clear_all()
-        except Exception:
-            pass
+        except (ImportError, OSError, RuntimeError) as exc:
+            logger.warning(f"Failed to clear attachment files after bulk replace: {exc}")
+
+    @property
+    def transactions_version(self) -> int:
+        return self._transactions_version
+
+    def get_recent_transactions(self, limit: int = 6) -> List[TransactionModel]:
+        if self._transactions_loaded:
+            from itertools import islice
+            return list(islice(self._transactions, max(1, int(limit))))
+        return self.db.get_recent_transactions(limit)
+
+    def get_transactions_by_date_pattern(self, pattern: str) -> List[TransactionModel]:
+        if self._transactions_loaded:
+            suffix = pattern.lstrip("%")
+            return [tx for tx in self._transactions if tx.date.endswith(suffix)]
+        return self.db.get_transactions_by_date_pattern(pattern)
 
     @property
     def target_allocations(self) -> List[TargetAllocationModel]:
@@ -137,11 +171,14 @@ class InMemoryDataStore:
                     sha256=metadata["sha256"],
                 )
                 self._attachments[new_tx.id] = attachment
-            except Exception:
+            except (ImportError, OSError, ValueError, RuntimeError) as exc:
+                logger.error(f"Failed to store attachment for transaction {new_tx.id}: {exc}")
                 # Do not leave a transaction without its requested receipt.
                 self.db.delete_transaction(new_tx.id)
                 raise
-        self._transactions.insert(0, new_tx)
+        if self._transactions_loaded:
+            self._transactions.appendleft(new_tx)
+        self._transactions_version += 1
         return new_tx
 
     def delete_transaction(self, tx_id: str) -> bool:
@@ -149,15 +186,17 @@ class InMemoryDataStore:
         attachment = self._attachments.get(tx_id) or self.db.get_attachment_for_transaction(tx_id)
         success = self.db.delete_transaction(tx_id)
         if success:
-            self._transactions = [tx for tx in self._transactions if tx.id != tx_id]
+            if self._transactions_loaded:
+                self._transactions = deque(tx for tx in self._transactions if tx.id != tx_id)
+            self._transactions_version += 1
             self._attachments.pop(tx_id, None)
             if attachment:
                 try:
                     from src.storage.attachments import get_attachment_service
 
                     get_attachment_service().delete_file(attachment.stored_name)
-                except Exception:
-                    pass
+                except (ImportError, OSError, RuntimeError) as exc:
+                    logger.warning(f"Failed to delete attachment file '{attachment.stored_name}': {exc}")
         return success
 
     def get_attachment_for_transaction(self, tx_id: str):
@@ -240,17 +279,18 @@ class InMemoryDataStore:
         return success
 
     def deposit_to_target(self, target_id: str, amount: int, notes: str = "") -> bool:
-        """DEPOSIT: Allocates funds to target in SQLite with atomic transaction."""
-        success = self.db.deposit_to_target(target_id, amount, notes)
+        """DEPOSIT: Allocates funds to target in SQLite with incremental cache update."""
+        success, new_alloc, new_tx = self.db.deposit_to_target_with_records(target_id, amount, notes)
         if success:
-            # Sync target collected amount
             for t in self._targets:
                 if t.id == target_id:
                     t.collected_amount += amount
                     break
-            # Reload allocations and transactions
-            self._target_allocations = self.db.get_all_target_allocations()
-            self._transactions = self.db.get_all_transactions()
+            if new_alloc is not None:
+                self._target_allocations.insert(0, new_alloc)
+            if new_tx is not None and self._transactions_loaded:
+                self._transactions.appendleft(new_tx)
+            self._transactions_version += 1
         return success
 
     def get_total_target_terkumpul(self) -> int:
@@ -259,17 +299,24 @@ class InMemoryDataStore:
     def get_total_target_goal(self) -> int:
         return self.db.get_total_target_goal()
 
-    def reset_database(self, keep_categories: bool = True):
-        """Resets SQLite database and refreshes all internal in-memory caches."""
+    def reset_database(self, keep_categories: bool = True) -> bool:
+        """Resets SQLite database and refreshes all internal in-memory caches.
+        Returns True if database and attachment cleanup both succeeded, False if attachment cleanup failed.
+        """
         self.db.reset_database(keep_categories=keep_categories)
+        self.last_reset_error = ""
+        cleanup_ok = True
         try:
             from src.storage.attachments import get_attachment_service
 
             get_attachment_service().clear_all()
-        except Exception:
-            pass
+        except (ImportError, OSError, RuntimeError) as exc:
+            cleanup_ok = False
+            self.last_reset_error = str(exc)
+            logger.error(f"Database reset completed, but attachment cleanup failed: {exc}")
         self._load_base_balance()
         self.reload_from_database()
+        return cleanup_ok
 
 
 # Unified Singleton Instance

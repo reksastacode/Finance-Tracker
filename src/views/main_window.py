@@ -12,7 +12,10 @@ from PySide6.QtCore import Slot, QByteArray, QPropertyAnimation, QEasingCurve, Q
 from src.core.constants import AppColors
 from src.core.auth import auth_manager
 from src.core.event_bus import event_bus
+from src.core.logger import get_logger
 from src.views.styles import MAIN_STYLESHEET
+
+logger = get_logger("main_window")
 
 # ViewModels
 from src.viewmodels.dashboard_viewmodel import DashboardViewModel
@@ -125,7 +128,8 @@ class MainWindow(QMainWindow):
             if 0 <= last_page < self.pages_stack.count():
                 self.sidebar.select_page(last_page)
                 self.pages_stack.setCurrentIndex(last_page)
-        except Exception:
+        except (ImportError, OSError, ValueError, TypeError, RuntimeError) as exc:
+            logger.warning(f"Failed to restore window state: {exc}")
             self.resize(1366, 780)
 
     def _save_state(self):
@@ -137,8 +141,8 @@ class MainWindow(QMainWindow):
                 "ui.window_geometry": geometry,
                 "ui.last_page": self.pages_stack.currentIndex(),
             })
-        except Exception:
-            pass
+        except (ImportError, OSError, ValueError, TypeError, RuntimeError) as exc:
+            logger.warning(f"Failed to save window state: {exc}")
 
     @Slot()
     def open_settings_dialog(self):

@@ -17,6 +17,7 @@ from src.views.components.header import HeaderWidget
 from src.views.components.summary_card import SummaryCardWidget
 from src.views.components.target_card import TargetCardWidget
 from src.views.components.isi_target_dialog import IsiTargetDialog
+from src.views.components.delete_dialog import DeleteConfirmationDialog
 
 class TargetFormDialog(QDialog):
     """Dialog for creating or editing a financial target."""
@@ -398,7 +399,7 @@ class TargetView(QWidget):
             card = TargetCardWidget(t)
             card.isi_target_clicked.connect(self._on_isi_target_clicked)
             card.edit_target_clicked.connect(self._on_edit_target_clicked)
-            card.delete_target_clicked.connect(self.vm.delete_target)
+            card.delete_target_clicked.connect(self._on_delete_target_clicked)
             self.grid_layout.addWidget(card, row, col)
 
     @Slot(list)
@@ -494,3 +495,14 @@ class TargetView(QWidget):
             prio = dlg.prio_combo.currentText()
             notes = dlg.notes_input.text()
             self.vm.update_target(target_id, name, amt, deadline_d, start_d, prio, notes)
+
+    def _on_delete_target_clicked(self, target_id: str):
+        target = next((t for t in self.cached_targets if t["id"] == target_id), None)
+        if not target:
+            return
+        detail = (
+            f"Terkumpul {target.get('collected_amount_formatted', 'Rp 0')} "
+            f"dari {target.get('target_amount_formatted', 'Rp 0')}"
+        )
+        if DeleteConfirmationDialog.confirm(self, "Target", target.get("name", "Target"), detail):
+            self.vm.delete_target(target_id)

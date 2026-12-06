@@ -24,7 +24,7 @@ class AppColors:
     
     TEXT_PRIMARY = "#2D3748"
     TEXT_SECONDARY = "#718096"
-    TEXT_MUTED = "#A0AEC0"
+    TEXT_MUTED = "#5A6577"
     
     BORDER_LIGHT = "#E2E8F0"
     BORDER_CARD = "#EAE6DF"

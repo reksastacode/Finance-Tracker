@@ -8,8 +8,11 @@ from datetime import date, timedelta
 import calendar
 from PySide6.QtCore import Signal, Slot
 from src.viewmodels.base_viewmodel import BaseViewModel
+from src.core.logger import get_logger
 from src.core.mock_data import mock_store, TransactionType
 from src.core.utils import format_rupiah, BULAN_SINGKAT, BULAN
+
+logger = get_logger("dashboard_viewmodel")
 
 
 def _parse_tx_date(d_str: str):
@@ -20,8 +23,8 @@ def _parse_tx_date(d_str: str):
         parts = d_str.split("/")
         if len(parts) == 3:
             return date(int(parts[2]), int(parts[1]), int(parts[0]))
-    except Exception:
-        pass
+    except (ValueError, TypeError, AttributeError) as exc:
+        logger.debug(f"Ignoring malformed transaction date '{d_str}': {exc}")
     return None
 
 
@@ -40,8 +43,8 @@ class DashboardViewModel(BaseViewModel):
             from src.storage.config import get_config
 
             self._current_chart_period = get_config().get("ui.chart_period", "Minggu ini")
-        except Exception:
-            pass
+        except (ImportError, OSError, ValueError, TypeError) as exc:
+            logger.warning(f"Failed to load ui.chart_period config; defaulting to 'Minggu ini': {exc}")
         today = date.today()
         self._calendar_year = today.year
         self._calendar_month = today.month
@@ -55,7 +58,8 @@ class DashboardViewModel(BaseViewModel):
             from src.storage.cache import get_cache
 
             return get_cache()
-        except Exception:
+        except (ImportError, OSError, ValueError, RuntimeError) as exc:
+            logger.warning(f"Dashboard cache unavailable: {exc}")
             return None
 
     def refresh(self):
@@ -202,7 +206,8 @@ class DashboardViewModel(BaseViewModel):
         month_name = f"{BULAN[self._calendar_month - 1]} {self._calendar_year}"
 
         day_totals = {}
-        for tx in mock_store.transactions:
+        date_pattern = f"%/{self._calendar_month:02d}/{self._calendar_year:04d}"
+        for tx in mock_store.get_transactions_by_date_pattern(date_pattern):
             d = _parse_tx_date(tx.date)
             if d and d.year == self._calendar_year and d.month == self._calendar_month:
                 day = d.day
@@ -253,7 +258,7 @@ class DashboardViewModel(BaseViewModel):
 
     def _update_recent_transactions(self):
         recent = []
-        for tx in mock_store.transactions[:6]:
+        for tx in mock_store.get_recent_transactions(6):
             if tx.type == TransactionType.PEMASUKAN:
                 amount_str = f"+{format_rupiah(tx.amount)}"
                 color = "#7FAE8A"
@@ -304,8 +309,8 @@ class DashboardViewModel(BaseViewModel):
             from src.storage.config import get_config
 
             get_config().set("ui.chart_period", period)
-        except Exception:
-            pass
+        except (ImportError, OSError, ValueError, TypeError) as exc:
+            logger.warning(f"Failed to persist ui.chart_period preference: {exc}")
         self._update_chart()
 
     @Slot(int, int)

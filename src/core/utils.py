@@ -30,14 +30,16 @@ def format_rupiah(amount: int | float, with_prefix: bool = True) -> str:
 
 
 def parse_rupiah(text: str) -> int:
-    """Parse text like 'Rp 1.000.000' or '1000000' into integer."""
+    """Parse text like 'Rp 1.000.000' or '-Rp 1.000.000' into integer."""
     if not text:
         return 0
-    # Keep only digits
-    digits = re.sub(r"[^\d]", "", text)
+    raw = str(text).strip()
+    is_negative = raw.startswith("-") or bool(re.match(r"^(?:Rp\s*)?-", raw, re.IGNORECASE))
+    digits = re.sub(r"[^\d]", "", raw)
     if not digits:
         return 0
-    return int(digits)
+    val = int(digits)
+    return -val if is_negative and val != 0 else val
 
 
 def format_indonesian_date(dt: date | datetime | None = None) -> str:

@@ -8,11 +8,14 @@ import os
 import csv
 import math
 import time
-from datetime import datetime
+from datetime import datetime, date
 from PySide6.QtCore import QThread, QObject, Signal, Slot, QRunnable, QThreadPool
 
 from src.core.constants import TransactionType
+from src.core.logger import get_logger
 from src.core.utils import format_rupiah
+
+logger = get_logger("workers")
 
 
 class WorkerSignals(QObject):
@@ -21,6 +24,55 @@ class WorkerSignals(QObject):
     progress = Signal(int, str)  # (percentage 0-100, status_message)
     finished = Signal(object)    # result payload
     error = Signal(str)          # error message
+
+
+def format_history_item(tx, running_balance: int, attachments: dict | None = None) -> dict:
+    """Formats a single (TransactionModel, running_balance) pair into a UI/export dict."""
+    if tx.type == TransactionType.PEMASUKAN:
+        nominal_str = format_rupiah(tx.amount)
+        color = "#7FAE8A"
+    elif tx.type == TransactionType.PENGELUARAN:
+        nominal_str = f"-{format_rupiah(tx.amount)}"
+        color = "#C98787"
+    else:
+        nominal_str = format_rupiah(tx.amount)
+        color = "#A99ABF"
+
+    attachment = (attachments or {}).get(tx.id)
+    attachment_payload = None
+    if attachment is not None:
+        attachment_payload = {
+            "id": attachment.id,
+            "stored_name": attachment.stored_name,
+            "original_name": attachment.original_name,
+            "mime_type": attachment.mime_type,
+            "size_bytes": attachment.size_bytes,
+        }
+
+    return {
+        "id": tx.id,
+        "date": tx.date,
+        "type": tx.type,
+        "category": tx.category,
+        "notes": tx.notes,
+        "nominal": tx.amount,
+        "nominal_formatted": nominal_str,
+        "saldo_setelah": format_rupiah(running_balance),
+        "color": color,
+        "attachment": attachment_payload,
+        "created_at": getattr(tx, "created_at", "") or "",
+        "updated_at": getattr(tx, "updated_at", "") or "",
+    }
+
+
+def _parse_filter_date(date_str: str, label: str) -> date | None:
+    if not date_str or not str(date_str).strip():
+        return None
+    cleaned = str(date_str).strip()
+    try:
+        return datetime.strptime(cleaned, "%d/%m/%Y").date()
+    except ValueError as exc:
+        raise ValueError(f"Format {label} tidak valid: '{cleaned}'. Gunakan DD/MM/YYYY.") from exc
 
 
 def build_history_payload(
@@ -37,140 +89,133 @@ def build_history_payload(
     progress_callback=None,
     cancelled=None,
     simulate_workload: bool = False,
+    cached_chrono_entries: list | None = None,
 ) -> dict:
     """
     Single source of truth for history filtering, running balances, summaries,
     and pagination.  Both the QThread worker and the synchronous test path call
     this function so their numbers can never diverge.
     """
-    transactions = list(transactions_snapshot)
+    # Validate filter dates upfront so malformed bounds are never silently ignored
+    start_dt = _parse_filter_date(start_date, "tanggal awal")
+    end_dt = _parse_filter_date(end_date, "tanggal akhir")
+
     attachments = attachments_snapshot or {}
-    total_raw = len(transactions)
     page_size = max(10, int(page_size))
     current_page = max(1, int(current_page))
     search_lower = (search_text or "").strip().lower()
 
-    if progress_callback:
-        progress_callback(10, f"Memuat {total_raw:,} data transaksi di background thread...")
-    if simulate_workload and total_raw < 500:
-        time.sleep(0.06)
-    if cancelled and cancelled():
-        return {}
+    date_cache: dict[str, date | None] = {}
 
-    # 1. Running balance chronologically (oldest to newest)
-    running_balance = int(base_balance or 0)
-    tx_items_with_balance = []
-    step_interval = max(1, total_raw // 5)
-    for idx, tx in enumerate(reversed(transactions)):
+    def _get_tx_date(d_str: str) -> date | None:
+        if d_str not in date_cache:
+            try:
+                date_cache[d_str] = datetime.strptime(d_str, "%d/%m/%Y").date() if d_str else None
+            except ValueError:
+                date_cache[d_str] = None
+        return date_cache[d_str]
+
+    if cached_chrono_entries is not None:
+        chrono_entries = cached_chrono_entries
+        total_raw = len(chrono_entries)
+        if progress_callback:
+            progress_callback(40, f"Menggunakan cache saldo {total_raw:,} transaksi...")
+    else:
+        transactions = list(transactions_snapshot)
+        total_raw = len(transactions)
+
+        if progress_callback:
+            progress_callback(10, f"Memuat {total_raw:,} data transaksi di background thread...")
+        if simulate_workload and total_raw < 500:
+            time.sleep(0.06)
         if cancelled and cancelled():
             return {}
-        if tx.type == TransactionType.PEMASUKAN:
-            running_balance += tx.amount
-            nominal_str = format_rupiah(tx.amount)
-            color = "#7FAE8A"
-        elif tx.type == TransactionType.PENGELUARAN:
-            running_balance -= tx.amount
-            nominal_str = f"-{format_rupiah(tx.amount)}"
-            color = "#C98787"
-        else:
-            running_balance -= tx.amount
-            nominal_str = format_rupiah(tx.amount)
-            color = "#A99ABF"
 
-        attachment = attachments.get(tx.id)
-        attachment_payload = None
-        if attachment is not None:
-            attachment_payload = {
-                "id": attachment.id,
-                "stored_name": attachment.stored_name,
-                "original_name": attachment.original_name,
-                "mime_type": attachment.mime_type,
-                "size_bytes": attachment.size_bytes,
-            }
+        # Sort chronologically (oldest to newest) with stable tie-breakers
+        indexed = []
+        for idx, tx in enumerate(transactions):
+            if cancelled and cancelled():
+                return {}
+            parsed = _get_tx_date(tx.date) or date.min
+            indexed.append((parsed, getattr(tx, "created_at", "") or "", -idx, tx))
+        indexed.sort(key=lambda entry: (entry[0], entry[1], entry[2]))
 
-        tx_items_with_balance.append({
-            "id": tx.id,
-            "date": tx.date,
-            "type": tx.type,
-            "category": tx.category,
-            "notes": tx.notes,
-            "nominal": tx.amount,
-            "nominal_formatted": nominal_str,
-            "saldo_setelah": format_rupiah(running_balance),
-            "color": color,
-            "attachment": attachment_payload,
-            "created_at": getattr(tx, "created_at", "") or "",
-            "updated_at": getattr(tx, "updated_at", "") or "",
-        })
+        # 1. Running balance chronologically (oldest to newest), storing lightweight (tx, balance)
+        running_balance = int(base_balance or 0)
+        chrono_entries = []
+        step_interval = max(1, total_raw // 5)
+        for idx, (_, _, _, tx) in enumerate(indexed):
+            if cancelled and cancelled():
+                return {}
+            if tx.type == TransactionType.PEMASUKAN:
+                running_balance += tx.amount
+            else:
+                running_balance -= tx.amount
+            chrono_entries.append((tx, running_balance))
 
-        if progress_callback and (idx + 1) % step_interval == 0:
-            pct = 15 + int((idx / max(1, total_raw)) * 25)
-            progress_callback(pct, f"Menghitung saldo berjalan ({idx + 1}/{total_raw})...")
-
-    tx_items_with_balance.reverse()
+            if progress_callback and (idx + 1) % step_interval == 0:
+                pct = 15 + int((idx / max(1, total_raw)) * 25)
+                progress_callback(pct, f"Menghitung saldo berjalan ({idx + 1}/{total_raw})...")
 
     if progress_callback:
         progress_callback(45, "Menerapkan kriteria filter...")
     if simulate_workload and total_raw < 500:
         time.sleep(0.06)
 
-    # 2. Date range + type/category/text filtering
-    start_dt = None
-    end_dt = None
-    try:
-        start_dt = datetime.strptime(start_date, "%d/%m/%Y").date() if start_date else None
-    except ValueError:
-        start_dt = None
-    try:
-        end_dt = datetime.strptime(end_date, "%d/%m/%Y").date() if end_date else None
-    except ValueError:
-        end_dt = None
+    # 2. Filter in newest-first order without allocating per-transaction dicts
+    matched_refs = []
+    total_pemasukan = 0
+    total_pengeluaran = 0
 
-    filtered_items = []
-    for item in tx_items_with_balance:
+    for tx, bal in reversed(chrono_entries):
         if cancelled and cancelled():
             return {}
-        if filter_type != "Semua" and item["type"] != filter_type:
+        if filter_type != "Semua" and tx.type != filter_type:
             continue
-        if filter_category != "Semua" and item["category"] != filter_category:
+        if filter_category != "Semua" and tx.category != filter_category:
             continue
         if search_lower:
-            haystack = f"{item['notes']} {item['category']}".lower()
+            haystack = f"{tx.notes} {tx.category}".lower()
             if search_lower not in haystack:
                 continue
         if start_dt or end_dt:
-            try:
-                tx_dt = datetime.strptime(item["date"], "%d/%m/%Y").date()
-            except ValueError:
+            tx_dt = _get_tx_date(tx.date)
+            if tx_dt is None:
                 continue
             if start_dt and tx_dt < start_dt:
                 continue
             if end_dt and tx_dt > end_dt:
                 continue
-        filtered_items.append(item)
+
+        matched_refs.append((tx, bal))
+        if tx.type == TransactionType.PEMASUKAN:
+            total_pemasukan += tx.amount
+        elif tx.type == TransactionType.PENGELUARAN:
+            total_pengeluaran += tx.amount
 
     if progress_callback:
         progress_callback(70, "Mengagregasi metrik ringkasan...")
 
     # 3. Summary metrics (accurate even for an empty result set)
-    total_pemasukan = sum(item["nominal"] for item in filtered_items if item["type"] == TransactionType.PEMASUKAN)
-    total_pengeluaran = sum(item["nominal"] for item in filtered_items if item["type"] == TransactionType.PENGELUARAN)
     saldo_bersih = total_pemasukan - total_pengeluaran
+    total_items = len(matched_refs)
 
     summary = {
         "total_pemasukan": format_rupiah(total_pemasukan),
         "total_pengeluaran": format_rupiah(total_pengeluaran),
         "saldo_bersih": format_rupiah(saldo_bersih),
-        "jumlah_transaksi": str(len(filtered_items)),
+        "jumlah_transaksi": str(total_items),
     }
 
-    # 4. Virtual window pagination
-    total_items = len(filtered_items)
+    # 4. Virtual window pagination: format ONLY the active page's records
     total_pages = max(1, math.ceil(total_items / page_size))
     target_page = max(1, min(current_page, total_pages))
     start_idx = (target_page - 1) * page_size
     end_idx = min(start_idx + page_size, total_items)
-    page_items = filtered_items[start_idx:end_idx]
+    page_items = [
+        format_history_item(tx, bal, attachments)
+        for tx, bal in matched_refs[start_idx:end_idx]
+    ]
 
     pagination_info = {
         "current_page": target_page,
@@ -186,7 +231,8 @@ def build_history_payload(
         progress_callback(100, "Pemrosesan selesai.")
 
     return {
-        "filtered_items": filtered_items,
+        "filtered_refs": matched_refs,
+        "chrono_entries": chrono_entries,
         "page_items": page_items,
         "summary": summary,
         "pagination_info": pagination_info,
@@ -246,6 +292,7 @@ class FilterTransactionsWorker(QThread):
         base_balance: int = 0,
         search_text: str = "",
         attachments_snapshot: dict | None = None,
+        cached_chrono_entries: list | None = None,
         parent=None
     ):
         super().__init__(parent)
@@ -260,6 +307,7 @@ class FilterTransactionsWorker(QThread):
         self.base_balance = base_balance
         self.search_text = search_text
         self.attachments = dict(attachments_snapshot or {})
+        self.cached_chrono_entries = cached_chrono_entries
         self._is_cancelled = False
 
     def cancel(self):
@@ -282,10 +330,12 @@ class FilterTransactionsWorker(QThread):
                 progress_callback=self.progress.emit,
                 cancelled=lambda: self._is_cancelled,
                 simulate_workload=self.simulate_workload,
+                cached_chrono_entries=self.cached_chrono_entries,
             )
             if payload:
                 self.result_ready.emit(payload)
         except Exception as e:
+            logger.warning(f"FilterTransactionsWorker error: {e}")
             self.error.emit(str(e))
 
 
@@ -367,7 +417,12 @@ class ExportReportWorker(QThread):
                 writer.writerow(["ID", "Tanggal", "Jenis", "Kategori", "Keterangan", "Nominal", "Saldo Setelah"])
 
                 step = max(1, total // 20)
-                for idx, item in enumerate(self.items):
+                for idx, entry in enumerate(self.items):
+                    if isinstance(entry, dict):
+                        item = entry
+                    else:
+                        tx, bal = entry
+                        item = format_history_item(tx, bal)
                     writer.writerow([
                         item.get("id", ""),
                         item.get("date", ""),

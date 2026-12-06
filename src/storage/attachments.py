@@ -15,7 +15,10 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from src.core.logger import get_logger
 from src.storage.crypto import CryptoError, get_crypto
+
+logger = get_logger("storage.attachments")
 from src.storage.file_store import (
     atomic_write_bytes,
     ensure_parent,
@@ -149,8 +152,8 @@ def get_attachment_service() -> AttachmentService:
             from src.storage.config import get_config
 
             max_mb = int(get_config().get("storage.max_attachment_mb", 10))
-        except Exception:
-            pass
+        except (ImportError, OSError, ValueError, TypeError) as exc:
+            logger.warning(f"Failed to read storage.max_attachment_mb config; defaulting to 10 MB: {exc}")
         _attachment_instance = AttachmentService(max_size_mb=max_mb)
     return _attachment_instance
 

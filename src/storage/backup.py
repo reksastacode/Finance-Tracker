@@ -23,7 +23,10 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
+from src.core.logger import get_logger
 from src.storage.crypto import CryptoError, get_crypto
+
+logger = get_logger("storage.backup")
 from src.storage.file_store import (
     atomic_write_bytes,
     human_size,
@@ -62,7 +65,8 @@ class BackupManager:
             from src.storage.config import get_config
 
             return get_config()
-        except Exception:
+        except (ImportError, OSError, ValueError, TypeError) as exc:
+            logger.warning(f"Failed to load config in BackupManager: {exc}")
             return None
 
     # ------------------------------------------------------------------
@@ -150,8 +154,8 @@ class BackupManager:
             cfg = self._config()
             if cfg is not None:
                 max_backups = int(cfg.get("backup.max_backups", 10))
-        except Exception:
-            pass
+        except (OSError, ValueError, TypeError) as exc:
+            logger.warning(f"Failed to read backup.max_backups config; defaulting to 10: {exc}")
         backups = self.list_backups()
         for old in backups[max(1, max_backups):]:
             try:

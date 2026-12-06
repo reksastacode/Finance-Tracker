@@ -15,7 +15,10 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from src.core.logger import get_logger
 from src.storage.crypto import CryptoError, get_crypto
+
+logger = get_logger("storage.cache")
 from src.storage.file_store import atomic_write_text, human_size, read_text, safe_unlink
 from src.storage.paths import StoragePaths, storage_paths
 
@@ -44,7 +47,8 @@ class CacheManager:
             from src.database.db_manager import get_db
 
             return get_db().get_data_version()
-        except Exception:
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            logger.warning(f"Failed to read database version for cache: {exc}")
             return 0
 
     def _file_for(self, key: str) -> Path:
@@ -141,8 +145,8 @@ def get_cache() -> CacheManager:
                     ttl = 0
                 else:
                     ttl = int(config.get("cache.ttl_seconds", 300))
-            except Exception:
-                pass
+            except (ImportError, OSError, ValueError, TypeError) as exc:
+                logger.warning(f"Failed to load cache configuration; using default TTL 300s: {exc}")
             _cache_instance = CacheManager(ttl_seconds=ttl)
         return _cache_instance
 

@@ -14,14 +14,19 @@ import os
 from PySide6.QtCore import Signal, Slot
 
 from src.viewmodels.base_viewmodel import BaseViewModel
+from src.core.logger import get_logger
 from src.core.mock_data import mock_store, TransactionType
 from src.core.auth import auth_manager
+from src.core.validators import sanitize_text
 from src.core.workers import (
     FilterTransactionsWorker,
     BulkDataGeneratorWorker,
     ExportReportWorker,
     build_history_payload,
+    format_history_item,
 )
+
+logger = get_logger("history_viewmodel")
 
 
 class HistoryViewModel(BaseViewModel):
@@ -44,13 +49,19 @@ class HistoryViewModel(BaseViewModel):
         self._end_date = ""
         self._current_page = 1
         self._page_size = 50
-        self._filtered_cache = []
+        self._filtered_refs = []
+        self._chrono_cache = None
+        self._chrono_version = -1
+        self._chrono_base_balance = 0
+        self._pending_version = -1
+        self._pending_base_balance = 0
 
         try:
             from src.storage.config import get_config
 
             self._page_size = max(10, int(get_config().get("ui.page_size", 50)))
-        except Exception:
+        except (ImportError, OSError, ValueError, TypeError) as exc:
+            logger.warning(f"Failed to read ui.page_size config; defaulting to 50: {exc}")
             self._page_size = 50
 
         # Background Worker reference
@@ -88,7 +99,7 @@ class HistoryViewModel(BaseViewModel):
         """Applies all filters, including the documented free-text search."""
         self._filter_type = tx_type
         self._filter_category = category
-        self._search_text = (search_text or "").strip()
+        self._search_text = sanitize_text(search_text)
         self._start_date = start_date
         self._end_date = end_date
         self._current_page = 1
@@ -101,14 +112,14 @@ class HistoryViewModel(BaseViewModel):
 
     def set_search_text(self, text: str):
         """Updates the active text query without immediately running a worker."""
-        self._search_text = (text or "").strip()
+        self._search_text = sanitize_text(text)
 
     @Slot(int)
     def set_page(self, page_number: int):
         """Changes the current active page."""
-        total_pages = max(1, math.ceil(len(self._filtered_cache) / self._page_size))
+        total_pages = max(1, math.ceil(len(self._filtered_refs) / self._page_size))
         target_page = max(1, min(page_number, total_pages))
-        if target_page != self._current_page or not self._filtered_cache:
+        if target_page != self._current_page or not self._filtered_refs:
             self._current_page = target_page
             self._emit_page_data()
 
@@ -127,13 +138,22 @@ class HistoryViewModel(BaseViewModel):
             from src.storage.config import get_config
 
             get_config().set("ui.page_size", self._page_size)
-        except Exception:
-            pass
+        except (ImportError, OSError, ValueError, TypeError) as exc:
+            logger.warning(f"Failed to persist ui.page_size preference: {exc}")
         self._emit_page_data()
 
     # =========================================================================
     # MULTI-THREADING BACKGROUND WORKER EXECUTION
     # =========================================================================
+
+    def _get_valid_chrono_cache(self):
+        if (
+            self._chrono_cache is not None
+            and self._chrono_version == mock_store.transactions_version
+            and self._chrono_base_balance == mock_store.base_balance
+        ):
+            return self._chrono_cache
+        return None
 
     def _filter_and_emit_data_async(self):
         """
@@ -148,8 +168,13 @@ class HistoryViewModel(BaseViewModel):
         self.busy_state_changed.emit(True)
         self.worker_progress_updated.emit(5, "Memulai worker latar belakang...")
 
+        cached_chrono = self._get_valid_chrono_cache()
+        self._pending_version = mock_store.transactions_version
+        self._pending_base_balance = mock_store.base_balance
+        tx_snapshot = () if cached_chrono is not None else mock_store.transactions
+
         self._filter_worker = FilterTransactionsWorker(
-            transactions_snapshot=mock_store.transactions,
+            transactions_snapshot=tx_snapshot,
             filter_type=self._filter_type,
             filter_category=self._filter_category,
             start_date=self._start_date,
@@ -157,9 +182,10 @@ class HistoryViewModel(BaseViewModel):
             page_size=self._page_size,
             current_page=self._current_page,
             simulate_workload=True,
-            base_balance=mock_store.base_balance,
+            base_balance=self._pending_base_balance,
             search_text=self._search_text,
             attachments_snapshot=mock_store.attachments,
+            cached_chrono_entries=cached_chrono,
             parent=self,
         )
 
@@ -175,7 +201,11 @@ class HistoryViewModel(BaseViewModel):
 
     @Slot(dict)
     def _on_filter_worker_result(self, payload: dict):
-        self._filtered_cache = payload["filtered_items"]
+        self._filtered_refs = payload["filtered_refs"]
+        if "chrono_entries" in payload:
+            self._chrono_cache = payload["chrono_entries"]
+            self._chrono_version = self._pending_version
+            self._chrono_base_balance = self._pending_base_balance
         self.history_summary_updated.emit(payload["summary"])
         self.filter_applied_signal.emit(payload["total_count"])
         self.pagination_updated.emit(payload["pagination_info"])
@@ -197,20 +227,37 @@ class HistoryViewModel(BaseViewModel):
 
     def _filter_and_emit_data_sync(self):
         """Synchronous path using the exact same calculation as the worker."""
-        payload = build_history_payload(
-            transactions_snapshot=mock_store.transactions,
-            filter_type=self._filter_type,
-            filter_category=self._filter_category,
-            start_date=self._start_date,
-            end_date=self._end_date,
-            page_size=self._page_size,
-            current_page=self._current_page,
-            base_balance=mock_store.base_balance,
-            search_text=self._search_text,
-            attachments_snapshot=mock_store.attachments,
-            simulate_workload=False,
-        )
-        self._filtered_cache = payload["filtered_items"]
+        cached_chrono = self._get_valid_chrono_cache()
+        version = mock_store.transactions_version
+        base_bal = mock_store.base_balance
+        tx_snapshot = () if cached_chrono is not None else mock_store.transactions
+
+        try:
+            payload = build_history_payload(
+                transactions_snapshot=tx_snapshot,
+                filter_type=self._filter_type,
+                filter_category=self._filter_category,
+                start_date=self._start_date,
+                end_date=self._end_date,
+                page_size=self._page_size,
+                current_page=self._current_page,
+                base_balance=base_bal,
+                search_text=self._search_text,
+                attachments_snapshot=mock_store.attachments,
+                simulate_workload=False,
+                cached_chrono_entries=cached_chrono,
+            )
+        except ValueError as exc:
+            logger.warning(f"Invalid filter parameter in history sync path: {exc}")
+            self.error_occurred.emit(str(exc))
+            self.notify_toast(str(exc), "error")
+            return
+
+        self._filtered_refs = payload["filtered_refs"]
+        if "chrono_entries" in payload:
+            self._chrono_cache = payload["chrono_entries"]
+            self._chrono_version = version
+            self._chrono_base_balance = base_bal
         self.history_summary_updated.emit(payload["summary"])
         self.filter_applied_signal.emit(payload["total_count"])
         self.pagination_updated.emit(payload["pagination_info"])
@@ -218,7 +265,7 @@ class HistoryViewModel(BaseViewModel):
 
     def _emit_page_data(self):
         """Emits only the window/chunk of records for the active page."""
-        total_items = len(self._filtered_cache)
+        total_items = len(self._filtered_refs)
         total_pages = max(1, math.ceil(total_items / self._page_size))
 
         if self._current_page > total_pages:
@@ -226,7 +273,11 @@ class HistoryViewModel(BaseViewModel):
 
         start_idx = (self._current_page - 1) * self._page_size
         end_idx = min(start_idx + self._page_size, total_items)
-        page_items = self._filtered_cache[start_idx:end_idx]
+        attachments = mock_store.attachments
+        page_items = [
+            format_history_item(tx, bal, attachments)
+            for tx, bal in self._filtered_refs[start_idx:end_idx]
+        ]
 
         pagination_info = {
             "current_page": self._current_page,
@@ -268,7 +319,7 @@ class HistoryViewModel(BaseViewModel):
 
     def export_transactions_async(self, file_path: str):
         """Exports filtered transactions to CSV in a background thread."""
-        if not self._filtered_cache:
+        if not self._filtered_refs:
             self.notify_toast("Tidak ada data untuk diekspor.", "warning")
             return
 
@@ -284,7 +335,7 @@ class HistoryViewModel(BaseViewModel):
             return
 
         self.busy_state_changed.emit(True)
-        self._export_worker = ExportReportWorker(file_path=file_path, items=self._filtered_cache, parent=self)
+        self._export_worker = ExportReportWorker(file_path=file_path, items=self._filtered_refs, parent=self)
         self._export_worker.progress.connect(self._on_filter_worker_progress)
         self._export_worker.error.connect(self._on_filter_worker_error)
 

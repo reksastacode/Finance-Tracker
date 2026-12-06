@@ -13,7 +13,7 @@ import os
 # Ensure project root is in sys.path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QFontDatabase
 
@@ -78,7 +78,15 @@ def main():
 
     # Initialize Database & active owner session
     get_db()
-    auth_manager.login("admin", "admin123")
+    login_ok, login_msg, _ = auth_manager.login("admin", "admin123")
+    if not login_ok:
+        logger.error(f"Startup authentication failed: {login_msg}")
+        QMessageBox.critical(
+            None,
+            "Autentikasi Gagal",
+            f"Gagal memulai sesi aplikasi: {login_msg}"
+        )
+        sys.exit(1)
 
     # Optional PIN Protection (configurable in Settings)
     config = get_config().as_dict()
