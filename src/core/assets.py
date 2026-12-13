@@ -25,18 +25,18 @@ class AppIcons:
 
     # 1. DASHBOARD
     DASHBOARD_MENU = os.path.join(ASSETS_DIR, "1. DASHBOARD", "Menu Dashboard Icon (Dashboard Menu).svg")
-    DASHBOARD_SALDO = os.path.join(ASSETS_DIR, "1. DASHBOARD", "Saldo Icon (Dashboard Menu).svg")
-    DASHBOARD_PEMASUKAN = os.path.join(ASSETS_DIR, "1. DASHBOARD", "Total Pemasukan Icon (Dashboard Menu).svg")
-    DASHBOARD_PENGELUARAN = os.path.join(ASSETS_DIR, "1. DASHBOARD", "Total Pengeluaran Icon (Dashboard Menu).svg")
-    DASHBOARD_TOTAL_TARGET = os.path.join(ASSETS_DIR, "1. DASHBOARD", "Total Target Icon (Dashboard Menu).svg")
+    DASHBOARD_SALDO = os.path.join(ASSETS_DIR, "1. DASHBOARD", "saldo_wallet.svg")
+    DASHBOARD_PEMASUKAN = os.path.join(ASSETS_DIR, "1. DASHBOARD", "total_pemasukan.svg")
+    DASHBOARD_PENGELUARAN = os.path.join(ASSETS_DIR, "1. DASHBOARD", "total_pengeluaran.svg")
+    DASHBOARD_TOTAL_TARGET = os.path.join(ASSETS_DIR, "1. DASHBOARD", "target_goal.svg")
     DASHBOARD_TARGET_CARD = os.path.join(ASSETS_DIR, "1. DASHBOARD", "Target Keuangan Icon (Dashboard Menu).svg")
     DASHBOARD_RECENT_TX = os.path.join(ASSETS_DIR, "1. DASHBOARD", "Riwayat Transaksi Terbaru Icon (Dashboard Menu).svg")
     DASHBOARD_KALENDER = os.path.join(ASSETS_DIR, "1. DASHBOARD", "Kalender Icon (Dashboard Menu).svg")
 
     # 2. INPUT TRANSAKSI
     INPUT_TRANSAKSI_MENU = os.path.join(ASSETS_DIR, "2. INPUT TRANSAKSI", "Menu Input Transakasi Icon (Input Transaksi Menu).svg")
-    TX_PEMASUKAN = os.path.join(ASSETS_DIR, "2. INPUT TRANSAKSI", "Jenis Transaksi Pemasukan Icon (Input Transaksi Menu).svg")
-    TX_PENGELUARAN = os.path.join(ASSETS_DIR, "2. INPUT TRANSAKSI", "Jenis Transaksi Pengeluaran Icon (Input Transaksi Menu).svg")
+    TX_PEMASUKAN = os.path.join(ASSETS_DIR, "2. INPUT TRANSAKSI", "jenis_transaksi_pemasukan.svg")
+    TX_PENGELUARAN = os.path.join(ASSETS_DIR, "2. INPUT TRANSAKSI", "jenis_transaksi_pengeluaran.svg")
     TX_TANGGAL = os.path.join(ASSETS_DIR, "2. INPUT TRANSAKSI", "Tanggal Icon (Input Transaksi Menu).svg")
 
     # 3. KATEGORI
@@ -47,15 +47,16 @@ class AppIcons:
     # 4. RIWAYAT
     RIWAYAT_MENU = os.path.join(ASSETS_DIR, "4. RIWAYAT", "Menu Riwayat Icon (Riwayat Menu).svg")
     HIST_FILTER = os.path.join(ASSETS_DIR, "4. RIWAYAT", "Filter Icon (Riwayat Menu).svg")
-    HIST_PEMASUKAN = os.path.join(ASSETS_DIR, "4. RIWAYAT", "Total Pemasukan Icon (Riwayat Menu).svg")
-    HIST_PENGELUARAN = os.path.join(ASSETS_DIR, "4. RIWAYAT", "Total Pengeluaran Icon (Riwayat Menu).svg")
+    HIST_PEMASUKAN = os.path.join(ASSETS_DIR, "4. RIWAYAT", "riwayat_pemasukan.svg")
+    HIST_PENGELUARAN = os.path.join(ASSETS_DIR, "4. RIWAYAT", "riwayat_pengeluaran.svg")
     HIST_SALDO_BERSIH = os.path.join(ASSETS_DIR, "4. RIWAYAT", "Saldo Bersih Icon (Riwayat Menu).svg")
     HIST_JUMLAH_TX = os.path.join(ASSETS_DIR, "4. RIWAYAT", "Jumlah Transaksi Icon (Riwayat Menu).svg")
     HIST_TANGGAL = os.path.join(ASSETS_DIR, "4. RIWAYAT", "Tanggal Icon (Riwayat Menu).svg")
 
     # 5. TARGET KEUANGAN
     TARGET_MENU = os.path.join(ASSETS_DIR, "5. TARGET KEUANGAN", "Menu Target Keuangan Icon_ Target Icon (Target Keuangan Menu).svg")
-    TARGET_TOTAL = os.path.join(ASSETS_DIR, "5. TARGET KEUANGAN", "Total Target  Keuangan Icon (Target Keuangan Menu).svg")
+    TARGET_TOTAL = os.path.join(ASSETS_DIR, "1. DASHBOARD", "target_goal.svg")
+    TARGET_TOTAL_KEUANGAN = os.path.join(ASSETS_DIR, "5. TARGET KEUANGAN", "Total Target  Keuangan Icon (Target Keuangan Menu).svg")
     TARGET_TERKUMPUL = os.path.join(ASSETS_DIR, "5. TARGET KEUANGAN", "Terkumpul Icon (Target Keuangan Menu).svg")
     TARGET_PROGRESS = os.path.join(ASSETS_DIR, "5. TARGET KEUANGAN", "Seluruh Progress Icon (Target Keuangan Menu).svg")
     TARGET_TIPS = os.path.join(ASSETS_DIR, "5. TARGET KEUANGAN", "Tips Menabung Icon (Target Keuangan Menu).svg")
@@ -306,4 +307,3 @@ def clear_graphic_resource_cache():
     _RENDERER_CACHE.clear()
     _CONTENT_CACHE.clear()
     QPixmapCache.clear()
-

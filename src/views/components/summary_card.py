@@ -69,25 +69,18 @@ class SummaryCardWidget(QFrame):
         layout.setContentsMargins(14, 14, 14, 14)
         layout.setSpacing(12)
 
-        # Icon with tinted squircle background
-        box_bg = self._get_icon_container_bg(self._title)
+        # Transparent icon. SVG supplies its own semantic color.
         icon_frame = QFrame()
-        icon_frame.setFixedSize(46, 46)
-        icon_frame.setStyleSheet(f"""
-            QFrame {{
-                background-color: {box_bg};
-                border-radius: 12px;
-                border: none;
-            }}
-        """)
+        icon_frame.setFixedSize(42, 42)
+        icon_frame.setStyleSheet("QFrame { background: transparent; border: none; }")
         icon_layout = QVBoxLayout(icon_frame)
-        icon_layout.setContentsMargins(8, 8, 8, 8)
+        icon_layout.setContentsMargins(3, 3, 3, 3)
 
         if self._svg_icon and os.path.exists(self._svg_icon):
             icon_lbl = QLabel()
             icon_lbl.setAlignment(Qt.AlignCenter)
             icon_lbl.setStyleSheet("background: transparent; border: none;")
-            icon_lbl.setPixmap(get_svg_pixmap(self._svg_icon, 28, 28))
+            icon_lbl.setPixmap(get_svg_pixmap(self._svg_icon, 36, 36))
             icon_lbl.setScaledContents(True)
             icon_layout.addWidget(icon_lbl)
         else:

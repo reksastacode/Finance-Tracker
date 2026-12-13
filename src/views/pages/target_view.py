@@ -226,7 +226,7 @@ class TargetView(QWidget):
         summary_row.setSpacing(14)
 
         self.card_total_aktif = SummaryCardWidget("Total Target", "0 Aktif", svg_icon=AppIcons.TARGET_TOTAL)
-        self.card_goal_amount = SummaryCardWidget("Total Target Keuangan", "Rp 0", svg_icon=AppIcons.TARGET_TOTAL)
+        self.card_goal_amount = SummaryCardWidget("Total Target Keuangan", "Rp 0", svg_icon=AppIcons.TARGET_TOTAL_KEUANGAN)
         self.card_terkumpul = SummaryCardWidget("Terkumpul", "Rp 0", svg_icon=AppIcons.TARGET_TERKUMPUL)
         self.card_progress_total = SummaryCardWidget("Seluruh Progress", "0% Dari Target", svg_icon=AppIcons.TARGET_PROGRESS)
 
