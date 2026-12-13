@@ -1,6 +1,6 @@
 """
 Main Application Entry Point.
-Keuangan Mandiri - Personal Finance Tracker
+FinTrack - Personal Finance Tracker
 Built with PySide6, Python, and Event-Driven MVVM Architecture.
 Features:
 - Global Uncaught Exception Handling & System Logging
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QFontDatabase
 
+from src.core.assets import AppIcons, get_svg_icon
 from src.core.constants import AppFonts
 from src.core.logger import get_logger, setup_logger
 from src.core.auth import auth_manager
@@ -61,8 +62,9 @@ def main():
     )
 
     app = QApplication(sys.argv)
-    app.setApplicationName("Keuangan Mandiri")
-    app.setApplicationDisplayName("Keuangan Mandiri")
+    app.setApplicationName("FinTrack")
+    app.setApplicationDisplayName("FinTrack")
+    app.setWindowIcon(get_svg_icon(AppIcons.APP_LOGO, 64, 64))
 
     # Load application fonts
     fonts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")

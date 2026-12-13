@@ -16,7 +16,7 @@ class ToastWidget(QFrame):
 
     def _setup_ui(self):
         self.setFixedWidth(280)
-        self.setFixedHeight(48)
+        self.setMinimumHeight(48)
         
         # Determine styling based on type
         if self.toast_type == "success":
@@ -96,9 +96,9 @@ class ToastWidget(QFrame):
         close_btn.clicked.connect(self.hide_toast)
 
         layout.addWidget(icon_frame)
-        layout.addWidget(msg_lbl)
-        layout.addStretch()
+        layout.addWidget(msg_lbl, 1)
         layout.addWidget(close_btn)
+        self.adjustSize()
 
     def _setup_animation(self):
         self.opacity_effect = QGraphicsOpacityEffect(self)
@@ -116,6 +116,7 @@ class ToastWidget(QFrame):
         self.timer.timeout.connect(self.hide_toast)
 
     def show_toast(self):
+        self.adjustSize()
         self.show()
         self.raise_()
         self.anim.setDirection(QPropertyAnimation.Forward)

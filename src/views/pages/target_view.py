@@ -26,7 +26,8 @@ class TargetFormDialog(QDialog):
         self.edit_data = edit_data
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setFixedSize(520, 520)
+        self.setFixedWidth(560)
+        self.setMinimumHeight(520)
         self._setup_ui()
 
     def _setup_ui(self):
@@ -55,8 +56,10 @@ class TargetFormDialog(QDialog):
         sub_str = "Ubah detail target keuanganmu di sini" if self.edit_data else "Buat target baru untuk membantu mencapai tujuan keuanganmu"
 
         lbl_t = QLabel(title_str)
+        lbl_t.setWordWrap(True)
         lbl_t.setStyleSheet(f"font-size: 15px; font-weight: 800; color: {AppColors.TEXT_PRIMARY};")
         lbl_s = QLabel(sub_str)
+        lbl_s.setWordWrap(True)
         lbl_s.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY};")
         box_layout.addWidget(lbl_t)
         box_layout.addWidget(lbl_s)

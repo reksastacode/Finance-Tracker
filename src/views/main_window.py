@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Slot, QByteArray, QPropertyAnimation, QEasingCurve, QTimer
 
+from src.core.assets import AppIcons, get_svg_icon
 from src.core.constants import AppColors
 from src.core.auth import auth_manager
 from src.core.event_bus import event_bus
@@ -38,7 +39,8 @@ from src.views.pages.target_view import TargetView
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Personal Finance Tracker")
+        self.setWindowTitle("FinTrack")
+        self.setWindowIcon(get_svg_icon(AppIcons.APP_LOGO, 64, 64))
         self.setMinimumSize(1150, 720)
         self.resize(1366, 780)
 

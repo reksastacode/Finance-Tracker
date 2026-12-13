@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt, Signal, QSize
 from PySide6.QtGui import QAction, QPainter, QPixmap, QColor, QIcon
 from src.core.constants import AppColors
 from src.core.assets import AppIcons, get_svg_icon
+from src.views.components.elided_label import ElidedLabel
 
 
 def _get_more_options_icon(color: str = "#4A5568") -> QIcon:
@@ -32,8 +33,8 @@ class TargetCardWidget(QFrame):
 
     def _setup_ui(self):
         self.setProperty("class", "card")
-        self.setMinimumWidth(210)
-        self.setFixedHeight(180)
+        self.setMinimumWidth(240)
+        self.setMinimumHeight(180)
         c_at = self.target_data.get("created_at", "-")
         u_at = self.target_data.get("updated_at", "-")
         self.setToolTip(f"ID Target: {self.target_data.get('id', '')}\nDibuat: {c_at}\nDiperbarui: {u_at}")
@@ -59,10 +60,9 @@ class TargetCardWidget(QFrame):
         # Top: Title and Priority Badge
         top_layout = QHBoxLayout()
         top_layout.setContentsMargins(0, 2, 0, 0)
-        title_lbl = QLabel(self.target_data.get("name", "Target"))
+        title_lbl = ElidedLabel(self.target_data.get("name", "Target"))
         title_lbl.setStyleSheet(f"font-size: 14px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none; padding-top: 1px;")
-        top_layout.addWidget(title_lbl)
-        top_layout.addStretch()
+        top_layout.addWidget(title_lbl, 1)
 
         priority = self.target_data.get("priority", "Sedang")
         badge_bg = self.target_data.get("badge_bg", "#FFF8E1")
@@ -88,12 +88,14 @@ class TargetCardWidget(QFrame):
         deadline = self.target_data.get("deadline_date", "-")
 
         info_lbl = QLabel(f"Target: {target_amt}\nBatas: {deadline}")
+        info_lbl.setMinimumWidth(0)
+        info_lbl.setWordWrap(True)
         info_lbl.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; line-height: 14px; background: transparent; border: none;")
         layout.addWidget(info_lbl)
 
         # Collected Amount
         collected_amt = self.target_data.get("collected_amount_formatted", "Rp 0")
-        amt_lbl = QLabel(collected_amt)
+        amt_lbl = ElidedLabel(collected_amt)
         amt_lbl.setStyleSheet(f"font-size: 13px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
         layout.addWidget(amt_lbl)
 
@@ -131,10 +133,9 @@ class TargetCardWidget(QFrame):
         btm_layout = QHBoxLayout()
         btm_layout.setSpacing(6)
 
-        sisa_lbl = QLabel(f"Sisa: {sisa_amt}")
+        sisa_lbl = ElidedLabel(f"Sisa: {sisa_amt}")
         sisa_lbl.setStyleSheet(f"font-size: 10px; color: {AppColors.TEXT_SECONDARY}; font-weight: 600; background: transparent; border: none;")
-        btm_layout.addWidget(sisa_lbl)
-        btm_layout.addStretch()
+        btm_layout.addWidget(sisa_lbl, 1)
 
         # Isi Target button
         isi_btn = QPushButton("  Isi Target")

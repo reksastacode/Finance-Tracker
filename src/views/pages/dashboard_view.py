@@ -219,6 +219,9 @@ class DashboardView(QWidget):
         self.chart_widget.period_changed.connect(self.vm.set_chart_period)
         self.calendar_widget.month_changed.connect(self.vm.set_calendar_month)
 
+        self.chart_widget.set_period(self.vm.current_chart_period)
+        self.vm.refresh()
+
     def showEvent(self, event):
         """Component lifecycle hook: refresh data whenever this view is shown."""
         super().showEvent(event)

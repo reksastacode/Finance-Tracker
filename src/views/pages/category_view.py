@@ -25,7 +25,8 @@ class CategoryDialog(QDialog):
         self.edit_data = edit_data
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setFixedSize(460, 360)
+        self.setFixedWidth(460)
+        self.setMinimumHeight(360)
         self._setup_ui()
 
     def _setup_ui(self):
@@ -54,8 +55,10 @@ class CategoryDialog(QDialog):
         sub_text = f"Kelola kategori {self.cat_type.lower()} baru untuk keuanganmu"
 
         lbl_title = QLabel(title_text)
+        lbl_title.setWordWrap(True)
         lbl_title.setStyleSheet(f"font-size: 16px; font-weight: 800; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
         lbl_sub = QLabel(sub_text)
+        lbl_sub.setWordWrap(True)
         lbl_sub.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; background: transparent; border: none;")
 
         box_layout.addWidget(lbl_title)
@@ -63,6 +66,7 @@ class CategoryDialog(QDialog):
 
         # Error label
         self.err_lbl = QLabel("")
+        self.err_lbl.setWordWrap(True)
         self.err_lbl.setStyleSheet("color: #E53935; font-size: 11px; font-weight: 600; background: transparent; border: none;")
         self.err_lbl.hide()
         box_layout.addWidget(self.err_lbl)

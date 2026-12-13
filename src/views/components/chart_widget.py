@@ -119,11 +119,43 @@ class ChartCanvas(QWidget):
             painter.setFont(QFont(AppFonts.PRIMARY, 10))
 
             if total_lbls > 12:
-                for idx in range(total_lbls):
-                    if idx == 0 or idx == total_lbls - 1 or idx % 5 == 4:
-                        lbl = self.labels[idx]
-                        px = left_pad + idx * step_x
-                        painter.drawText(int(px - 35), int(h - bottom_pad + 6), 70, 20, Qt.AlignCenter, lbl)
+                # Month view: use evenly spaced labels. Never force adjacent
+                # endpoint labels such as "30 Des" and "31 Des" together.
+                label_count = min(7, total_lbls)
+                indices = sorted({
+                    round(i * (total_lbls - 1) / (label_count - 1))
+                    for i in range(label_count)
+                }) if label_count > 1 else [0]
+
+                # Keep endpoint visible, dropping previous labels when needed.
+                metrics = painter.fontMetrics()
+                label_widths = {
+                    idx: max(42, metrics.horizontalAdvance(self.labels[idx]) + 10)
+                    for idx in indices
+                }
+                visible = []
+                for idx in indices[:-1]:
+                    px = left_pad + idx * step_x
+                    left = px - label_widths[idx] / 2
+                    right = px + label_widths[idx] / 2
+                    if not visible or left >= visible[-1][1] + 4:
+                        visible.append((idx, right))
+
+                last_idx = indices[-1]
+                last_px = left_pad + last_idx * step_x
+                last_width = label_widths[last_idx]
+                last_left = last_px - last_width / 2
+                while visible and last_left < visible[-1][1] + 4:
+                    visible.pop()
+                visible.append((last_idx, last_px + last_width / 2))
+
+                for idx, _ in visible:
+                    px = left_pad + idx * step_x
+                    width = label_widths[idx]
+                    painter.drawText(
+                        int(px - width / 2), int(h - bottom_pad + 6),
+                        int(width), 20, Qt.AlignCenter, self.labels[idx]
+                    )
             else:
                 for idx, lbl in enumerate(self.labels):
                     px = left_pad + idx * step_x
@@ -139,7 +171,7 @@ class ChartWidget(QFrame):
 
     def _setup_ui(self):
         self.setProperty("class", "card")
-        self.setFixedHeight(340)
+        self.setMinimumHeight(340)
         self.setStyleSheet(f"""
             ChartWidget {{
                 background-color: {AppColors.CARD_BG};
@@ -153,8 +185,8 @@ class ChartWidget(QFrame):
         """)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 14, 16, 14)
-        layout.setSpacing(8)
+        layout.setContentsMargins(16, 14, 16, 12)
+        layout.setSpacing(6)
 
         # Header Row
         header_layout = QHBoxLayout()
@@ -177,9 +209,11 @@ class ChartWidget(QFrame):
         # Legends live on their own row so the chart card can shrink.
         legend_layout = QHBoxLayout()
         legend_layout.setSpacing(12)
+        legend_layout.setContentsMargins(0, 0, 0, 0)
 
         def make_legend(color, text):
             frame = QFrame()
+            frame.setFixedHeight(18)
             frame.setMinimumWidth(0)
             frame.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             frame.setStyleSheet("background: transparent; border: none;")
@@ -205,7 +239,17 @@ class ChartWidget(QFrame):
         self.canvas.setMinimumWidth(0)
         layout.addWidget(self.canvas)
 
+    def set_period(self, period: str):
+        idx = self.period_combo.findText(period)
+        if idx >= 0 and self.period_combo.currentIndex() != idx:
+            self.period_combo.blockSignals(True)
+            self.period_combo.setCurrentIndex(idx)
+            self.period_combo.blockSignals(False)
+
     def update_chart_data(self, data: dict):
+        period = data.get("period")
+        if period:
+            self.set_period(str(period))
         labels = data.get("labels", [])
         pemasukan = data.get("pemasukan", [])
         pengeluaran = data.get("pengeluaran", [])

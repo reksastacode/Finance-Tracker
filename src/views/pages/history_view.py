@@ -420,121 +420,125 @@ class HistoryView(QWidget):
 
     @Slot(list)
     def _on_transactions_updated(self, transactions: list):
-        # 1. Deterministic memory cleanup of previous row widgets
-        self._clear_table_memory()
+        self.table.setUpdatesEnabled(False)
+        try:
+            # 1. Deterministic memory cleanup of previous row widgets
+            self._clear_table_memory()
 
-        if not transactions:
-            self.table.setRowCount(1)
-            empty_item = QTableWidgetItem("Tidak ada catatan transaksi yang sesuai dengan filter.")
-            empty_item.setTextAlignment(Qt.AlignCenter)
-            empty_item.setFlags(Qt.ItemIsEnabled)
-            self.table.setItem(0, 0, empty_item)
-            self.table.setSpan(0, 0, 1, 7)
-            return
+            if not transactions:
+                self.table.setRowCount(1)
+                empty_item = QTableWidgetItem("Tidak ada catatan transaksi yang sesuai dengan filter.")
+                empty_item.setTextAlignment(Qt.AlignCenter)
+                empty_item.setFlags(Qt.ItemIsEnabled)
+                self.table.setItem(0, 0, empty_item)
+                self.table.setSpan(0, 0, 1, 7)
+                return
 
-        self.table.clearSpans()
-        self.table.setRowCount(len(transactions))
-        del_icon = get_svg_icon(AppIcons.CAT_DELETE, 14, 14, color="#DC2626")
+            self.table.clearSpans()
+            self.table.setRowCount(len(transactions))
+            del_icon = get_svg_icon(AppIcons.CAT_DELETE, 14, 14, color="#DC2626")
 
-        for row, tx in enumerate(transactions):
-            # Tanggal
-            t_item = QTableWidgetItem(tx["date"])
-            t_item.setTextAlignment(Qt.AlignCenter)
-            self.table.setItem(row, 0, t_item)
+            for row, tx in enumerate(transactions):
+                # Tanggal
+                t_item = QTableWidgetItem(tx["date"])
+                t_item.setTextAlignment(Qt.AlignCenter)
+                self.table.setItem(row, 0, t_item)
 
-            # Jenis
-            j_item = QTableWidgetItem(tx["type"])
-            j_item.setTextAlignment(Qt.AlignCenter)
-            self.table.setItem(row, 1, j_item)
+                # Jenis
+                j_item = QTableWidgetItem(tx["type"])
+                j_item.setTextAlignment(Qt.AlignCenter)
+                self.table.setItem(row, 1, j_item)
 
-            # Kategori
-            k_item = QTableWidgetItem(tx["category"])
-            k_item.setTextAlignment(Qt.AlignCenter)
-            self.table.setItem(row, 2, k_item)
+                # Kategori
+                k_item = QTableWidgetItem(tx["category"])
+                k_item.setTextAlignment(Qt.AlignCenter)
+                self.table.setItem(row, 2, k_item)
 
-            # Keterangan
-            d_item = QTableWidgetItem(tx["notes"])
-            self.table.setItem(row, 3, d_item)
+                # Keterangan
+                d_item = QTableWidgetItem(tx["notes"])
+                self.table.setItem(row, 3, d_item)
 
-            # Nominal
-            n_item = QTableWidgetItem(tx["nominal_formatted"])
-            n_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            self.table.setItem(row, 4, n_item)
+                # Nominal
+                n_item = QTableWidgetItem(tx["nominal_formatted"])
+                n_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.table.setItem(row, 4, n_item)
 
-            # Saldo Setelah
-            s_item = QTableWidgetItem(tx["saldo_setelah"])
-            s_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            self.table.setItem(row, 5, s_item)
+                # Saldo Setelah
+                s_item = QTableWidgetItem(tx["saldo_setelah"])
+                s_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.table.setItem(row, 5, s_item)
 
-            # Audit Trail Tooltip (SQLite Persistence Metadata)
-            created_str = tx.get("created_at") or "-"
-            updated_str = tx.get("updated_at") or "-"
-            audit_tooltip = f"ID Transaksi: {tx.get('id', '')}\nDibuat: {created_str}\nDiperbarui: {updated_str}"
-            for item in (t_item, j_item, k_item, d_item, n_item, s_item):
-                item.setToolTip(audit_tooltip)
+                # Audit Trail Tooltip (SQLite Persistence Metadata)
+                created_str = tx.get("created_at") or "-"
+                updated_str = tx.get("updated_at") or "-"
+                audit_tooltip = f"ID Transaksi: {tx.get('id', '')}\nDibuat: {created_str}\nDiperbarui: {updated_str}"
+                for item in (t_item, j_item, k_item, d_item, n_item, s_item):
+                    item.setToolTip(audit_tooltip)
 
-            # Aksi: Delete Button (Reuses shared QIcon instance & RBAC guard)
-            del_btn = QPushButton()
-            del_btn.setIcon(del_icon)
-            del_btn.setIconSize(QSize(14, 14))
-            del_btn.setFixedSize(28, 26)
-            tx_id = tx["id"]
-            if auth_manager.can_delete_transactions():
-                del_btn.setCursor(Qt.PointingHandCursor)
-                del_btn.setToolTip("Hapus Transaksi")
-                del_btn.setStyleSheet("""
-                    QPushButton {
-                        background-color: #FEE2E2;
-                        border-radius: 6px;
-                        border: 1px solid #FECACA;
-                    }
-                    QPushButton:hover {
-                        background-color: #FCA5A5;
-                    }
-                """)
-                del_btn.clicked.connect(lambda checked, row_tx=tx: self._on_delete_transaction_clicked(row_tx))
-            else:
-                del_btn.setEnabled(False)
-                del_btn.setToolTip("Akses terbatas")
-                del_btn.setStyleSheet("""
-                    QPushButton {
-                        background-color: #F1F5F9;
-                        border-radius: 6px;
-                        border: none;
-                    }
-                """)
+                # Aksi: Delete Button (Reuses shared QIcon instance & RBAC guard)
+                del_btn = QPushButton()
+                del_btn.setIcon(del_icon)
+                del_btn.setIconSize(QSize(14, 14))
+                del_btn.setFixedSize(28, 26)
+                tx_id = tx["id"]
+                if auth_manager.can_delete_transactions():
+                    del_btn.setCursor(Qt.PointingHandCursor)
+                    del_btn.setToolTip("Hapus Transaksi")
+                    del_btn.setStyleSheet("""
+                        QPushButton {
+                            background-color: #FEE2E2;
+                            border-radius: 6px;
+                            border: 1px solid #FECACA;
+                        }
+                        QPushButton:hover {
+                            background-color: #FCA5A5;
+                        }
+                    """)
+                    del_btn.clicked.connect(lambda checked, row_tx=tx: self._on_delete_transaction_clicked(row_tx))
+                else:
+                    del_btn.setEnabled(False)
+                    del_btn.setToolTip("Akses terbatas")
+                    del_btn.setStyleSheet("""
+                        QPushButton {
+                            background-color: #F1F5F9;
+                            border-radius: 6px;
+                            border: none;
+                        }
+                    """)
 
-            cell_widget = QWidget()
-            cw_l = QHBoxLayout(cell_widget)
-            cw_l.setContentsMargins(0, 0, 0, 0)
-            cw_l.setSpacing(4)
-            cw_l.setAlignment(Qt.AlignCenter)
+                cell_widget = QWidget()
+                cw_l = QHBoxLayout(cell_widget)
+                cw_l.setContentsMargins(0, 0, 0, 0)
+                cw_l.setSpacing(4)
+                cw_l.setAlignment(Qt.AlignCenter)
 
-            attachment = tx.get("attachment")
-            if attachment:
-                attach_btn = QPushButton()
-                attach_btn.setIcon(get_svg_icon(AppIcons.UTIL_PAPERCLIP, 14, 14))
-                attach_btn.setIconSize(QSize(14, 14))
-                attach_btn.setFixedSize(26, 24)
-                attach_btn.setCursor(Qt.PointingHandCursor)
-                attach_btn.setToolTip(f"Buka lampiran: {attachment.get('original_name', '')}")
-                attach_btn.setStyleSheet("""
-                    QPushButton {
-                        background-color: #E8F0FE;
-                        border-radius: 4px;
-                        border: none;
-                    }
-                    QPushButton:hover {
-                        background-color: #D2E3FC;
-                    }
-                """)
-                attach_btn.clicked.connect(
-                    lambda checked, att=attachment: self._open_attachment(att)
-                )
-                cw_l.addWidget(attach_btn)
+                attachment = tx.get("attachment")
+                if attachment:
+                    attach_btn = QPushButton()
+                    attach_btn.setIcon(get_svg_icon(AppIcons.UTIL_PAPERCLIP, 14, 14))
+                    attach_btn.setIconSize(QSize(14, 14))
+                    attach_btn.setFixedSize(26, 24)
+                    attach_btn.setCursor(Qt.PointingHandCursor)
+                    attach_btn.setToolTip(f"Buka lampiran: {attachment.get('original_name', '')}")
+                    attach_btn.setStyleSheet("""
+                        QPushButton {
+                            background-color: #E8F0FE;
+                            border-radius: 4px;
+                            border: none;
+                        }
+                        QPushButton:hover {
+                            background-color: #D2E3FC;
+                        }
+                    """)
+                    attach_btn.clicked.connect(
+                        lambda checked, att=attachment: self._open_attachment(att)
+                    )
+                    cw_l.addWidget(attach_btn)
 
-            cw_l.addWidget(del_btn)
-            self.table.setCellWidget(row, 6, cell_widget)
+                cw_l.addWidget(del_btn)
+                self.table.setCellWidget(row, 6, cell_widget)
+        finally:
+            self.table.setUpdatesEnabled(True)
 
     def _on_delete_transaction_clicked(self, tx: dict):
         if not auth_manager.can_delete_transactions():

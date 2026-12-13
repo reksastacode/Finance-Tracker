@@ -1,5 +1,5 @@
 """
-Modern Login Dialog for Keuangan Mandiri.
+Modern Login Dialog for FinTrack.
 Supports secure authentication with quick-fill demo buttons for Admin and User roles.
 """
 from PySide6.QtWidgets import (
@@ -14,8 +14,9 @@ from src.core.auth import auth_manager
 class LoginDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Keuangan Mandiri - Autentikasi Pengguna")
-        self.setFixedSize(420, 480)
+        self.setWindowTitle("FinTrack - Autentikasi Pengguna")
+        self.setFixedWidth(420)
+        self.setMinimumHeight(510)
         self.setWindowFlags(Qt.Dialog | Qt.WindowTitleHint | Qt.WindowCloseButtonHint)
         self._setup_ui()
 
@@ -52,12 +53,14 @@ class LoginDialog(QDialog):
         card_layout.setSpacing(12)
 
         # App Brand Header
-        title_lbl = QLabel("KEUANGAN MANDIRI")
+        title_lbl = QLabel("FinTrack")
+        title_lbl.setWordWrap(True)
         title_lbl.setAlignment(Qt.AlignCenter)
-        title_lbl.setStyleSheet("font-size: 20px; font-weight: 800; color: #587352; letter-spacing: 0.5px;")
+        title_lbl.setStyleSheet("font-size: 22px; font-weight: 800; color: #587352; letter-spacing: 0.5px;")
         card_layout.addWidget(title_lbl)
 
         sub_lbl = QLabel("Masuk untuk Mengakses Sistem")
+        sub_lbl.setWordWrap(True)
         sub_lbl.setAlignment(Qt.AlignCenter)
         sub_lbl.setStyleSheet(f"font-size: 12px; color: {AppColors.TEXT_SECONDARY}; margin-bottom: 8px;")
         card_layout.addWidget(sub_lbl)
@@ -169,11 +172,12 @@ class LoginDialog(QDialog):
         demo_layout.setSpacing(6)
 
         lbl_demo = QLabel("Opsi Cepat Akun Uji Coba:")
+        lbl_demo.setWordWrap(True)
         lbl_demo.setStyleSheet(f"font-size: 11px; font-weight: 700; color: {AppColors.TEXT_SECONDARY};")
         demo_layout.addWidget(lbl_demo)
 
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(8)
+        btn_row = QVBoxLayout()
+        btn_row.setSpacing(6)
 
         btn_quick_admin = QPushButton("Admin (Full Akses)")
         btn_quick_admin.setCursor(Qt.PointingHandCursor)

@@ -12,6 +12,7 @@ from src.core.assets import AppIcons, create_svg_label
 from src.core.mock_data import mock_store
 from src.core.utils import format_rupiah, parse_rupiah
 from src.core.validators import validate_target_allocation, validate_amount
+from src.views.components.elided_label import ElidedLabel
 
 class IsiTargetDialog(QDialog):
     deposit_confirmed = Signal(str, str, str)  # (target_id, amount_str, notes)
@@ -21,7 +22,8 @@ class IsiTargetDialog(QDialog):
         self.target_data = target_data
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setFixedSize(480, 420)
+        self.setFixedWidth(480)
+        self.setMinimumHeight(420)
         self._setup_ui()
 
     def _setup_ui(self):
@@ -76,10 +78,9 @@ class IsiTargetDialog(QDialog):
 
         # 2. Target Name and Priority Badge
         t_row = QHBoxLayout()
-        t_name = QLabel(self.target_data.get("name", ""))
+        t_name = ElidedLabel(self.target_data.get("name", ""))
         t_name.setStyleSheet(f"font-size: 15px; font-weight: 700; color: {AppColors.TEXT_PRIMARY}; background: transparent; border: none;")
-        t_row.addWidget(t_name)
-        t_row.addStretch()
+        t_row.addWidget(t_name, 1)
 
         badge_bg = self.target_data.get("badge_bg", "#FFF8E1")
         badge_fg = self.target_data.get("badge_fg", "#FFB74D")
@@ -117,9 +118,9 @@ class IsiTargetDialog(QDialog):
         def make_col(title, val):
             col = QVBoxLayout()
             col.setSpacing(2)
-            lbl = QLabel(title)
+            lbl = ElidedLabel(title)
             lbl.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY}; font-weight: 600;")
-            val_lbl = QLabel(val)
+            val_lbl = ElidedLabel(val)
             val_lbl.setStyleSheet(f"font-size: 12px; font-weight: 700; color: {AppColors.TEXT_PRIMARY};")
             col.addWidget(lbl)
             col.addWidget(val_lbl)
@@ -140,12 +141,14 @@ class IsiTargetDialog(QDialog):
 
         # Error status label
         self.err_lbl = QLabel("")
+        self.err_lbl.setWordWrap(True)
         self.err_lbl.setStyleSheet("color: #E53935; font-size: 11px; font-weight: 600; background: transparent; border: none;")
         self.err_lbl.hide()
         box_layout.addWidget(self.err_lbl)
 
         # Info text
         info_lbl = QLabel(f"ⓘ Nominal yang kamu masukkan akan ditambahkan ke target {self.target_data.get('name', '')}.")
+        info_lbl.setWordWrap(True)
         info_lbl.setStyleSheet(f"font-size: 10px; color: {AppColors.TEXT_SECONDARY}; background: transparent; border: none;")
         box_layout.addWidget(info_lbl)
 
@@ -173,14 +176,13 @@ class IsiTargetDialog(QDialog):
         s_title = QLabel("Saldo Tersedia")
         s_title.setStyleSheet("font-size: 10px; color: #2E7D32; font-weight: 600; background: transparent; border: none;")
         curr_balance_str = format_rupiah(mock_store.get_current_balance())
-        s_val = QLabel(curr_balance_str)
+        s_val = ElidedLabel(curr_balance_str)
         s_val.setStyleSheet("font-size: 13px; color: #1B5E20; font-weight: 800; background: transparent; border: none;")
         saldo_txt_layout.addWidget(s_title)
         saldo_txt_layout.addWidget(s_val)
 
         s_layout.addWidget(wallet_icon)
-        s_layout.addLayout(saldo_txt_layout)
-        s_layout.addStretch()
+        s_layout.addLayout(saldo_txt_layout, 1)
         box_layout.addWidget(saldo_box)
 
         # 6. Action Buttons (Batal & Tambahkan)

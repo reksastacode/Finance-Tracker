@@ -49,6 +49,10 @@ class DashboardViewModel(BaseViewModel):
         self._calendar_year = today.year
         self._calendar_month = today.month
 
+    @property
+    def current_chart_period(self) -> str:
+        return self._current_chart_period
+
     def _cache(self):
         try:
             from src.storage.config import get_config
@@ -99,14 +103,14 @@ class DashboardViewModel(BaseViewModel):
 
     def _update_chart(self):
         """Generates chart series dynamically from actual transaction records."""
+        today = date.today()
         cache = self._cache()
-        cache_key = f"dashboard:chart:{self._current_chart_period}"
+        cache_key = f"dashboard:chart:{self._current_chart_period}:{today.isoformat()}"
         cached = cache.get(cache_key) if cache else None
         if cached is not None:
             self.chart_data_updated.emit(cached)
             return
 
-        today = date.today()
         current_day = today.day
         current_month = today.month
         current_year = today.year

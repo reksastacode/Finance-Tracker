@@ -23,7 +23,8 @@ class DeleteConfirmationDialog(QDialog):
         self.detail = detail
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setFixedSize(440, 290)
+        self.setFixedWidth(440)
+        self.setMinimumHeight(290)
         self._setup_ui()
 
     def _setup_ui(self):
@@ -57,6 +58,7 @@ class DeleteConfirmationDialog(QDialog):
         s1_layout.setSpacing(10)
 
         title1 = QLabel(f"KONFIRMASI HAPUS {self.entity_label.upper()}")
+        title1.setWordWrap(True)
         title1.setStyleSheet("font-size: 15px; font-weight: 800; color: #B91C1C;")
         s1_layout.addWidget(title1)
 
@@ -125,6 +127,7 @@ class DeleteConfirmationDialog(QDialog):
         s2_layout.setSpacing(10)
 
         title2 = QLabel("VERIFIKASI AKHIR PENGHAPUSAN")
+        title2.setWordWrap(True)
         title2.setStyleSheet("font-size: 15px; font-weight: 800; color: #B91C1C;")
         s2_layout.addWidget(title2)
 

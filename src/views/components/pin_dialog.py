@@ -34,7 +34,8 @@ class PinDialog(QDialog):
         self.stored_hash = stored_hash
         self.salt = salt
         self.setWindowTitle("Keamanan PIN")
-        self.setFixedSize(360, 260)
+        self.setFixedWidth(400)
+        self.setMinimumHeight(260)
         self.setWindowFlags(Qt.Dialog | Qt.WindowTitleHint | Qt.WindowCloseButtonHint)
         self._setup_ui()
 
@@ -70,16 +71,19 @@ class PinDialog(QDialog):
         c_layout.setSpacing(10)
 
         title = QLabel("Masukkan PIN Keamanan")
+        title.setWordWrap(True)
         title.setAlignment(Qt.AlignCenter)
         title.setStyleSheet(f"font-size: 15px; font-weight: 800; color: {AppColors.TEXT_PRIMARY};")
         c_layout.addWidget(title)
 
         sub = QLabel("Aplikasi dikunci dengan proteksi PIN pribadi.")
+        sub.setWordWrap(True)
         sub.setAlignment(Qt.AlignCenter)
         sub.setStyleSheet(f"font-size: 11px; color: {AppColors.TEXT_SECONDARY};")
         c_layout.addWidget(sub)
 
         self.err_lbl = QLabel("")
+        self.err_lbl.setWordWrap(True)
         self.err_lbl.setAlignment(Qt.AlignCenter)
         self.err_lbl.setStyleSheet("font-size: 11px; font-weight: 600; color: #DC2626;")
         self.err_lbl.hide()

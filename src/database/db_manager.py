@@ -340,19 +340,23 @@ class DatabaseManager:
 
         if pending > 0:
             self._create_pre_migration_backup()
-            for table, column, pk in sensitive_queries:
-                cursor.execute(
-                    f"SELECT {pk} AS row_id, {column} AS value FROM {table} "
-                    f"WHERE {column} IS NOT NULL AND {column} != '' AND {column} NOT LIKE 'enc:v1:%';"
-                )
-                rows = cursor.fetchall()
-                for row in rows:
+            update_cursor = conn.cursor()
+            try:
+                for table, column, pk in sensitive_queries:
                     cursor.execute(
-                        f"UPDATE {table} SET {column} = ? WHERE {pk} = ?;",
-                        (self._crypto.encrypt_text(row["value"]), row["row_id"]),
+                        f"SELECT {pk} AS row_id, {column} AS value FROM {table} "
+                        f"WHERE {column} IS NOT NULL AND {column} != '' AND {column} NOT LIKE 'enc:v1:%';"
                     )
-            cursor.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('encryption_enabled', '1');")
-            conn.commit()
+                    while rows := cursor.fetchmany(500):
+                        for row in rows:
+                            update_cursor.execute(
+                                f"UPDATE {table} SET {column} = ? WHERE {pk} = ?;",
+                                (self._crypto.encrypt_text(row["value"]), row["row_id"]),
+                            )
+                update_cursor.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('encryption_enabled', '1');")
+                conn.commit()
+            finally:
+                update_cursor.close()
 
         cursor.close()
 
@@ -376,6 +380,7 @@ class DatabaseManager:
         enabled = bool(enabled)
         conn = self.get_connection()
         cursor = conn.cursor()
+        update_cursor = conn.cursor()
         try:
             for table, column, pk in (
                 ("categories", "description", "id"),
@@ -384,19 +389,20 @@ class DatabaseManager:
                 ("attachments", "original_name_enc", "id"),
             ):
                 cursor.execute(f"SELECT {pk} AS row_id, {column} AS value FROM {table};")
-                for row in cursor.fetchall():
-                    value = row["value"]
-                    if value is None or value == "":
-                        continue
-                    if enabled:
-                        new_value = self._crypto.encrypt_text(value)
-                    else:
-                        new_value = self._crypto.decrypt_text(value)
-                    cursor.execute(
-                        f"UPDATE {table} SET {column} = ? WHERE {pk} = ?;",
-                        (new_value, row["row_id"]),
-                    )
-            cursor.execute(
+                while rows := cursor.fetchmany(500):
+                    for row in rows:
+                        value = row["value"]
+                        if value is None or value == "":
+                            continue
+                        if enabled:
+                            new_value = self._crypto.encrypt_text(value)
+                        else:
+                            new_value = self._crypto.decrypt_text(value)
+                        update_cursor.execute(
+                            f"UPDATE {table} SET {column} = ? WHERE {pk} = ?;",
+                            (new_value, row["row_id"]),
+                        )
+            update_cursor.execute(
                 "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('encryption_enabled', ?);",
                 ("1" if enabled else "0",),
             )
@@ -419,6 +425,7 @@ class DatabaseManager:
             conn.rollback()
             return False
         finally:
+            update_cursor.close()
             cursor.close()
 
     def get_data_version(self) -> int:

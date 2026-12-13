@@ -28,7 +28,7 @@ class CalendarWidget(QFrame):
 
     def _setup_ui(self):
         self.setProperty("class", "card")
-        self.setFixedHeight(340)
+        self.setMinimumHeight(340)
         self.setMinimumWidth(0)
         self.setStyleSheet(f"""
             CalendarWidget {{
@@ -158,7 +158,7 @@ class CalendarWidget(QFrame):
                 cell = QFrame()
                 cell.setObjectName("calendarCell")
                 cell.setMinimumWidth(0)
-                cell.setFixedHeight(34)
+                cell.setMinimumHeight(34)
                 cell.setStyleSheet(f"""
                     QFrame#calendarCell {{
                         background-color: {'#FFFFFF' if day_num > 0 else 'transparent'};
