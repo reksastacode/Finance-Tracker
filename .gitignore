@@ -1,14 +1,42 @@
-run.bat
-run.ps1
-README.md
-\ui design
-\env
-\tests
-\icon_debug
-\tools
-\notes
-**/__pycache__/**
+# Python
+__pycache__/
 *.py[cod]
-*.pyc
-\data 
+*$py.class
+*.pyd
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
+# Virtual environments
+env/
+.venv/
+venv/
+
+# Local application data (database, keys, attachments, backups)
+data/
+
+# Build output
+build/
+dist/
+*.spec
+*.exe
+*.msi
+
+# Local design sources and personal notes
+/ui design/
+/notes/
+/icon_debug/
+
+# Tooling runtime
+.github/modernize/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

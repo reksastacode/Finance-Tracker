@@ -2,7 +2,7 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -23,7 +23,7 @@ SAMPLES = [
     ("target_menu", AppIcons.TARGET_MENU, 22, 22),
 ]
 
-out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon_debug")
+out_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "icon_debug")
 os.makedirs(out_dir, exist_ok=True)
 
 # Grid sheet on dark background so white/green icons are visible
